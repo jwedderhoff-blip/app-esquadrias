@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
 export default function NovoProjeto() {
-  const { session, profile, effectiveCompanyId } = useAuth()
+  const { session, profile, effectiveCompanyId, empresasAcesso } = useAuth()
   const navigate = useNavigate()
   const [numeroOrcamento, setNumeroOrcamento] = useState('')
   const [numeroPedido, setNumeroPedido] = useState('')
@@ -19,6 +19,16 @@ export default function NovoProjeto() {
   const [usuarios, setUsuarios] = useState([])
   const [loading, setLoading] = useState(false)
   const [tituloErro, setTituloErro] = useState('')
+  // Seletor de empresa: só mostrado quando usuário tem acesso a múltiplas
+  const multiEmpresa = empresasAcesso.length > 1
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
+
+  useEffect(() => {
+    // Inicializa com a empresa ativa
+    if (multiEmpresa) {
+      setSelectedCompanyId(profile?.empresa_ativa_id || profile?.company_id || '')
+    }
+  }, [profile, multiEmpresa])
 
   useEffect(() => {
     supabase.from('users').select('id, nome').eq('ativo', true).then(({ data }) => {
@@ -36,7 +46,7 @@ export default function NovoProjeto() {
       return
     }
     setTituloErro('')
-    const companyId = effectiveCompanyId()
+    const companyId = multiEmpresa ? selectedCompanyId : effectiveCompanyId()
     if (!companyId) {
       toast.error('Selecione uma empresa antes de criar o projeto.')
       return
@@ -201,6 +211,24 @@ export default function NovoProjeto() {
             </div>
           </div>
         </div>
+
+        {/* Empresa (somente para usuários multi-empresa) */}
+        {multiEmpresa && (
+          <div>
+            <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-3">Empresa</p>
+            <select
+              value={selectedCompanyId}
+              onChange={(e) => setSelectedCompanyId(e.target.value)}
+              required
+              className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="">Selecione a empresa...</option>
+              {empresasAcesso.map((a) => (
+                <option key={a.company?.id} value={a.company?.id}>{a.company?.nome}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Projeto */}
         <div>
