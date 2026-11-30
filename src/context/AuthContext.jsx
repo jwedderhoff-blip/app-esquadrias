@@ -43,10 +43,7 @@ export function AuthProvider({ children }) {
 
   async function switchEmpresa(companyId) {
     if (!session?.user?.id) return
-    await supabase
-      .from('users')
-      .update({ empresa_ativa_id: companyId })
-      .eq('id', session.user.id)
+    await supabase.rpc('switch_my_empresa', { p_company_id: companyId })
     await loadProfile(session.user.id)
   }
 
