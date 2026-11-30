@@ -168,7 +168,7 @@ export default function Usuarios() {
   const [modal, setModal] = useState(null)
 
   async function fetchUsers() {
-    let q = supabase.from('users').select('*, companies(nome)').order('nome')
+    let q = supabase.from('users').select('*, companies!users_company_id_fkey(nome)').order('nome')
     if (companyId) q = q.eq('company_id', companyId)
     const { data } = await q
     setUsers(data || [])
