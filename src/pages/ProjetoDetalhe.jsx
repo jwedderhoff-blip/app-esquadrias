@@ -50,6 +50,13 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
 
     if (error) { toast.error('Erro ao salvar: ' + error.message); setLoading(false); return }
 
+    // Se mudou empresa, migra pagamentos para a nova company
+    if (form.company_id && form.company_id !== project.company_id) {
+      await supabase.from('pagamentos')
+        .update({ company_id: form.company_id })
+        .eq('project_id', project.id)
+    }
+
     const diff = buildDiff()
     await supabase.from('activity_log').insert({
       project_id: project.id,
