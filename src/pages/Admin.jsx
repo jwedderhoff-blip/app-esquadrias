@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PlusIcon, PencilSquareIcon, BuildingOffice2Icon, XMarkIcon, LinkIcon, ClipboardDocumentIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, PencilSquareIcon, BuildingOffice2Icon, XMarkIcon, LinkIcon, ClipboardDocumentIcon, ArrowRightIcon, UsersIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { supabase } from '../lib/supabase'
 import { PERFIL_LABEL } from '../lib/constants'
 import Spinner from '../components/ui/Spinner'
@@ -305,6 +305,129 @@ function ModalAdminEmpresa({ empresa, onClose, onSaved }) {
   )
 }
 
+function ModalAcessosEmpresa({ empresa, onClose }) {
+  const [acessos, setAcessos] = useState([])
+  const [allUsers, setAllUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [addUser, setAddUser] = useState('')
+  const [addPerfil, setAddPerfil] = useState('comercial')
+  const [saving, setSaving] = useState(false)
+
+  const PERFIS = ['visualizador','operacional','comercial','financeiro','compras','administrador']
+
+  async function load() {
+    setLoading(true)
+    const [{ data: acs }, { data: users }] = await Promise.all([
+      supabase.from('user_company_access').select('id, user_id, perfil, ativo, user:users(id, nome, email)').eq('company_id', empresa.id).order('ativo', { ascending: false }),
+      supabase.from('users').select('id, nome, email').eq('ativo', true).order('nome'),
+    ])
+    setAcessos(acs || [])
+    setAllUsers(users || [])
+    setLoading(false)
+  }
+
+  useEffect(() => { load() }, [empresa.id])
+
+  async function handleAdd(e) {
+    e.preventDefault()
+    if (!addUser) return
+    setSaving(true)
+    const { error } = await supabase.from('user_company_access')
+      .upsert({ user_id: addUser, company_id: empresa.id, perfil: addPerfil, ativo: true }, { onConflict: 'user_id,company_id' })
+    if (error) { toast.error('Erro: ' + error.message); setSaving(false); return }
+    toast.success('Acesso concedido!')
+    setAddUser('')
+    setSaving(false)
+    load()
+  }
+
+  async function handleToggle(acesso) {
+    const { error } = await supabase.from('user_company_access').update({ ativo: !acesso.ativo }).eq('id', acesso.id)
+    if (error) { toast.error('Erro: ' + error.message); return }
+    load()
+  }
+
+  async function handleChangePerfil(acesso, perfil) {
+    const { error } = await supabase.from('user_company_access').update({ perfil }).eq('id', acesso.id)
+    if (error) { toast.error('Erro: ' + error.message); return }
+    load()
+  }
+
+  async function handleRemove(acesso) {
+    if (!confirm(`Remover acesso de ${acesso.user?.nome} a esta empresa?`)) return
+    const { error } = await supabase.from('user_company_access').delete().eq('id', acesso.id)
+    if (error) { toast.error('Erro: ' + error.message); return }
+    toast.success('Acesso removido')
+    load()
+  }
+
+  const usersComAcesso = new Set(acessos.map((a) => a.user_id))
+  const usersDisponiveis = allUsers.filter((u) => !usersComAcesso.has(u.id))
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center gap-2">
+            <UsersIcon className="w-5 h-5 text-blue-500" />
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Acessos</h2>
+          </div>
+          <button onClick={onClose}><XMarkIcon className="w-5 h-5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" /></button>
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">Empresa: <strong className="text-gray-700 dark:text-gray-300">{empresa.nome}</strong></p>
+
+        {/* Adicionar acesso */}
+        {usersDisponiveis.length > 0 && (
+          <form onSubmit={handleAdd} className="flex gap-2 mb-5 flex-wrap">
+            <select value={addUser} onChange={(e) => setAddUser(e.target.value)} required
+              className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">Usuário...</option>
+              {usersDisponiveis.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            </select>
+            <select value={addPerfil} onChange={(e) => setAddPerfil(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              {PERFIS.map((p) => <option key={p} value={p}>{PERFIL_LABEL[p] ?? p}</option>)}
+            </select>
+            <button type="submit" disabled={saving || !addUser}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 transition flex items-center gap-1">
+              <PlusIcon className="w-4 h-4" /> Adicionar
+            </button>
+          </form>
+        )}
+
+        {/* Lista de acessos */}
+        {loading ? <Spinner /> : acessos.length === 0 ? (
+          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">Nenhum acesso cadastrado.</p>
+        ) : (
+          <div className="space-y-2">
+            {acessos.map((a) => (
+              <div key={a.id} className={`flex items-center gap-3 p-3 rounded-lg border ${a.ativo ? 'border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50' : 'border-gray-100 dark:border-gray-700 opacity-50'}`}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{a.user?.nome}</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{a.user?.email}</p>
+                </div>
+                <select value={a.perfil} onChange={(e) => handleChangePerfil(a, e.target.value)}
+                  disabled={!a.ativo}
+                  className="text-xs px-2 py-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                  {PERFIS.map((p) => <option key={p} value={p}>{PERFIL_LABEL[p] ?? p}</option>)}
+                </select>
+                <button onClick={() => handleToggle(a)} title={a.ativo ? 'Desativar acesso' : 'Reativar acesso'}
+                  className={`text-xs px-2 py-1 rounded border font-medium transition ${a.ativo ? 'border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20' : 'border-green-300 text-green-700 dark:border-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}>
+                  {a.ativo ? 'Desativar' : 'Ativar'}
+                </button>
+                <button onClick={() => handleRemove(a)} title="Remover acesso"
+                  className="text-gray-400 hover:text-red-500 transition">
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function ModalMigrarProjeto({ companies, onClose }) {
   const [sourceId, setSourceId] = useState('')
   const [destId, setDestId] = useState('')
@@ -495,11 +618,12 @@ export default function Admin() {
   const [modal, setModal] = useState(null)
   const [adminModal, setAdminModal] = useState(null)
   const [migrarModal, setMigrarModal] = useState(false)
+  const [acessosModal, setAcessosModal] = useState(null)
 
   async function fetchCompanies() {
     const { data } = await supabase
       .from('companies')
-      .select('*, users(count)')
+      .select('*')
       .order('nome')
     setCompanies(data || [])
     setLoading(false)
@@ -585,6 +709,13 @@ export default function Admin() {
                         📊 Dashboard
                       </button>
                       <button
+                        onClick={() => setAcessosModal(c)}
+                        className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-medium transition-colors flex items-center gap-1"
+                        title="Gerenciar acessos de usuários"
+                      >
+                        <UsersIcon className="w-3.5 h-3.5" /> Acessos
+                      </button>
+                      <button
                         onClick={() => setAdminModal(c)}
                         className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium transition-colors"
                         title="Atribuir admin"
@@ -620,6 +751,13 @@ export default function Admin() {
           empresa={adminModal}
           onClose={() => setAdminModal(null)}
           onSaved={fetchCompanies}
+        />
+      )}
+
+      {acessosModal && (
+        <ModalAcessosEmpresa
+          empresa={acessosModal}
+          onClose={() => setAcessosModal(null)}
         />
       )}
 

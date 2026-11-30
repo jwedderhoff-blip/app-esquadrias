@@ -6,27 +6,48 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
+  const [userCompany, setUserCompany] = useState(null)
+  const [empresasAcesso, setEmpresasAcesso] = useState([]) // [{company, perfil}]
   const [viewingCompanyId, setViewingCompanyIdState] = useState(
     () => sessionStorage.getItem('viewingCompanyId') || null
   )
   const [viewingCompany, setViewingCompany] = useState(null)
-  const [userCompany, setUserCompany] = useState(null)
 
   async function loadProfile(userId) {
-    const { data } = await supabase
+    const { data: userData } = await supabase
       .from('users')
       .select('*')
       .eq('id', userId)
       .single()
-    setProfile(data)
-    if (data?.company_id) {
+    setProfile(userData)
+
+    // Carregar todas as empresas que o usuário tem acesso
+    const { data: acessos } = await supabase
+      .from('user_company_access')
+      .select('perfil, company:companies(id, nome, logo_url)')
+      .eq('user_id', userId)
+      .eq('ativo', true)
+    setEmpresasAcesso(acessos || [])
+
+    // Empresa ativa = empresa_ativa_id (ou fallback para company_id legado)
+    const activeId = userData?.empresa_ativa_id || userData?.company_id
+    if (activeId) {
       const { data: company } = await supabase
         .from('companies')
         .select('id, nome, logo_url')
-        .eq('id', data.company_id)
+        .eq('id', activeId)
         .single()
       setUserCompany(company)
     }
+  }
+
+  async function switchEmpresa(companyId) {
+    if (!session?.user?.id) return
+    await supabase
+      .from('users')
+      .update({ empresa_ativa_id: companyId })
+      .eq('id', session.user.id)
+    await loadProfile(session.user.id)
   }
 
   async function loadViewingCompany(id) {
@@ -44,7 +65,7 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
       if (session) loadProfile(session.user.id)
-      else { setSession(null); setProfile(null) }
+      else { setSession(null); setProfile(null); setEmpresasAcesso([]) }
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -59,10 +80,10 @@ export function AuthProvider({ children }) {
     setViewingCompanyIdState(id)
   }
 
-  // Retorna o company_id efetivo para usar nas queries
+  // Retorna o company_id efetivo para usar nas queries do frontend
   function effectiveCompanyId() {
     if (profile?.perfil === 'super_admin') return viewingCompanyId || null
-    return profile?.company_id || null
+    return profile?.empresa_ativa_id || profile?.company_id || null
   }
 
   async function signIn(email, password) {
@@ -83,6 +104,8 @@ export function AuthProvider({ children }) {
       viewingCompanyId, viewingCompany, setViewingCompanyId,
       userCompany,
       currentCompany: viewingCompany || userCompany,
+      empresasAcesso,
+      switchEmpresa,
       effectiveCompanyId,
       signIn, signOut,
     }}>
