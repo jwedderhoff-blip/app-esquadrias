@@ -15,7 +15,9 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
   const [perfil, setPerfil] = useState(usuario?.perfil ?? 'operacional')
   const [ativo, setAtivo] = useState(usuario?.ativo ?? true)
   const [senha, setSenha] = useState('')
-  const [companyId, setCompanyId] = useState(usuario?.company_id ?? defaultCompanyId ?? '')
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState(
+    usuario?.company_id ? [usuario.company_id] : (defaultCompanyId ? [defaultCompanyId] : [])
+  )
   const [companies, setCompanies] = useState([])
   const [loading, setLoading] = useState(false)
 
@@ -23,8 +25,16 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
     if (isSuperAdmin) {
       supabase.from('companies').select('id, nome').eq('ativo', true).order('nome')
         .then(({ data }) => setCompanies(data || []))
+      if (editing && usuario?.id) {
+        supabase.from('user_company_access').select('company_id').eq('user_id', usuario.id)
+          .then(({ data }) => { if (data?.length) setSelectedCompanyIds(data.map(a => a.company_id)) })
+      }
     }
   }, [])
+
+  function toggleCompany(id) {
+    setSelectedCompanyIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -32,10 +42,31 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
 
     try {
       if (editing) {
+        const primaryId = selectedCompanyIds[0] || null
         const update = { nome, perfil, ativo }
-        if (isSuperAdmin) update.company_id = companyId || null
+        if (isSuperAdmin) {
+          update.company_id = primaryId
+          update.empresa_ativa_id = primaryId
+        }
         const { error } = await supabase.from('users').update(update).eq('id', usuario.id)
         if (error) { toast.error('Erro ao atualizar usuário: ' + error.message); setLoading(false); return }
+
+        if (isSuperAdmin) {
+          const { data: existing } = await supabase.from('user_company_access')
+            .select('company_id').eq('user_id', usuario.id)
+          const existingIds = (existing || []).map(a => a.company_id)
+          const toRemove = existingIds.filter(id => !selectedCompanyIds.includes(id))
+          if (toRemove.length) {
+            await supabase.from('user_company_access').delete()
+              .eq('user_id', usuario.id).in('company_id', toRemove)
+          }
+          if (selectedCompanyIds.length) {
+            await supabase.from('user_company_access').upsert(
+              selectedCompanyIds.map(cid => ({ user_id: usuario.id, company_id: cid, perfil, ativo: true })),
+              { onConflict: 'user_id,company_id' }
+            )
+          }
+        }
 
         if (senha.trim()) {
           const { data: { session } } = await supabase.auth.getSession()
@@ -54,6 +85,7 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
 
         toast.success('Usuário atualizado!')
       } else {
+        const primaryId = selectedCompanyIds[0] || null
         const { data: { session } } = await supabase.auth.getSession()
         const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-user`, {
           method: 'POST',
@@ -62,7 +94,7 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
             'Authorization': `Bearer ${session?.access_token}`,
             'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
           },
-          body: JSON.stringify({ email, password: senha, nome, perfil, ativo, company_id: companyId || null }),
+          body: JSON.stringify({ email, password: senha, nome, perfil, ativo, company_id: primaryId }),
         })
         const result = await res.json().catch(() => ({}))
         if (!res.ok) {
@@ -73,6 +105,11 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
           toast.error('Erro ao criar usuário: ' + friendly)
           setLoading(false)
           return
+        }
+        if (result.id && selectedCompanyIds.length) {
+          await supabase.from('user_company_access').insert(
+            selectedCompanyIds.map(cid => ({ user_id: result.id, company_id: cid, perfil, ativo: true }))
+          )
         }
         toast.success('Usuário criado!')
       }
@@ -87,8 +124,8 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-md p-6">
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-md p-6 my-4">
         <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-5">{editing ? 'Editar usuário' : 'Novo usuário'}</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -128,12 +165,18 @@ function ModalUsuario({ usuario, onClose, onSaved, defaultCompanyId, isSuperAdmi
           </div>
           {isSuperAdmin && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Empresa</label>
-              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">Sem empresa</option>
-                {companies.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Empresa(s) <span className="text-xs text-gray-400 font-normal">— pode selecionar mais de uma</span>
+              </label>
+              <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                {companies.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2.5 cursor-pointer rounded px-1 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800">
+                    <input type="checkbox" checked={selectedCompanyIds.includes(c.id)} onChange={() => toggleCompany(c.id)}
+                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500" />
+                    <span className="text-sm text-gray-700 dark:text-gray-300">{c.nome}</span>
+                  </label>
+                ))}
+              </div>
             </div>
           )}
           <div className="flex items-center gap-2">
