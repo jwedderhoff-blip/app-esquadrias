@@ -623,7 +623,7 @@ export default function Admin() {
   async function fetchCompanies() {
     const { data } = await supabase
       .from('companies')
-      .select('*, users!users_company_id_fkey(count)')
+      .select('*')
       .order('nome')
     setCompanies(data || [])
     setLoading(false)
