@@ -11,7 +11,8 @@ import { ptBR } from 'date-fns/locale'
 import toast from 'react-hot-toast'
 
 export default function Projetos() {
-  const { effectiveCompanyId } = useAuth()
+  const { effectiveCompanyId, profile } = useAuth()
+  const isSuperAdmin = profile?.perfil === 'super_admin'
   const [projects, setProjects] = useState([])
   const [checklistStats, setChecklistStats] = useState({})
   const [loading, setLoading] = useState(true)
@@ -23,7 +24,7 @@ export default function Projetos() {
     setLoading(true)
     let q = supabase
       .from('projects')
-      .select('*, users!criado_por(nome)')
+      .select('*, users!criado_por(nome), companies!projects_company_id_fkey(nome)')
       .order('atualizado_em', { ascending: false })
     if (companyId) q = q.eq('company_id', companyId)
 
@@ -146,6 +147,7 @@ export default function Projetos() {
                 <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden md:table-cell">Cliente</th>
                 <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Etapa</th>
                 <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden lg:table-cell">Checklist</th>
+                {isSuperAdmin && <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden lg:table-cell">Empresa</th>}
                 <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden xl:table-cell">Responsável</th>
                 <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden xl:table-cell">Atualizado</th>
               </tr>
@@ -224,6 +226,15 @@ export default function Projetos() {
                         </div>
                       )}
                     </td>
+
+                    {/* Empresa */}
+                    {isSuperAdmin && (
+                      <td className="px-5 py-3.5 hidden lg:table-cell">
+                        {p.companies?.nome
+                          ? <span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">{p.companies.nome}</span>
+                          : <span className="text-gray-300 dark:text-gray-600">—</span>}
+                      </td>
+                    )}
 
                     {/* Responsável */}
                     <td className="px-5 py-3.5 text-gray-600 dark:text-gray-400 hidden xl:table-cell">

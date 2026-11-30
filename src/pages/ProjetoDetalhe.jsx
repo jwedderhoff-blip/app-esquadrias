@@ -11,7 +11,7 @@ import RelatorioTab from '../components/projeto/RelatorioTab'
 import LogTab from '../components/projeto/LogTab'
 import toast from 'react-hot-toast'
 
-function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session }) {
+function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSuperAdmin, companies }) {
   const [form, setForm] = useState({
     numero_orcamento: project.numero_orcamento ?? '',
     numero_pedido: project.numero_pedido ?? '',
@@ -21,6 +21,7 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session }) {
     cliente_fone: project.cliente_fone ?? '',
     cliente_email: project.cliente_email ?? '',
     criado_por: project.criado_por ?? '',
+    company_id: project.company_id ?? '',
   })
   const [confirmando, setConfirmando] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -34,6 +35,7 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session }) {
       cliente_cpf_cnpj: 'CPF/CNPJ',
       cliente_fone: 'Telefone', cliente_email: 'Email cliente',
       criado_por: 'Responsável',
+      company_id: 'Empresa responsável',
     }
     return Object.entries(form)
       .filter(([k, v]) => String(v ?? '') !== String(project[k] ?? ''))
@@ -120,6 +122,16 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session }) {
                 {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
               </select>
             </div>
+            {isSuperAdmin && companies?.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Empresa responsável</label>
+                <select value={form.company_id} onChange={set('company_id')}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">— sem empresa —</option>
+                  {companies.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                </select>
+              </div>
+            )}
             <div className="flex gap-3 pt-2">
               <button onClick={onClose} className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">Cancelar</button>
               <button onClick={() => setConfirmando(true)} disabled={diff.length === 0}
@@ -232,11 +244,13 @@ export default function ProjetoDetalhe() {
   })
 
   const _perfil = profile?.perfil
+  const isSuperAdmin = _perfil === 'super_admin'
   const canEditComercial = ['administrador', 'comercial', 'super_admin'].includes(_perfil)
   const canEditFinanceiro = ['administrador', 'financeiro', 'super_admin'].includes(_perfil)
   const canEditCompras = ['administrador', 'compras', 'super_admin'].includes(_perfil)
   const canEdit = canEditComercial || canEditFinanceiro || canEditCompras
   const canDelete = ['administrador', 'super_admin'].includes(_perfil)
+  const [companies, setCompanies] = useState([])
 
   async function fetchProject() {
     const { data } = await supabase
@@ -511,6 +525,9 @@ export default function ProjetoDetalhe() {
     loadAllStageStats()
     fetchPagamentos()
     supabase.from('users').select('id, nome').eq('ativo', true).order('nome').then(({ data }) => setUsuarios(data || []))
+    if (isSuperAdmin) {
+      supabase.from('companies').select('id, nome').eq('ativo', true).order('nome').then(({ data }) => setCompanies(data || []))
+    }
   }, [id])
 
   useEffect(() => {
@@ -1431,6 +1448,8 @@ export default function ProjetoDetalhe() {
           project={project}
           usuarios={usuarios}
           session={session}
+          isSuperAdmin={isSuperAdmin}
+          companies={companies}
           onClose={() => setEditModal(false)}
           onSaved={fetchProject}
         />
