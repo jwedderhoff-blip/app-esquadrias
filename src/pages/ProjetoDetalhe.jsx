@@ -22,6 +22,7 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
     cliente_email: project.cliente_email ?? '',
     criado_por: project.criado_por ?? '',
     company_id: project.company_id ?? '',
+    observacoes: project.observacoes ?? '',
   })
   const [confirmando, setConfirmando] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -36,6 +37,7 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
       cliente_fone: 'Telefone', cliente_email: 'Email cliente',
       criado_por: 'Responsável',
       company_id: 'Empresa responsável',
+      observacoes: 'Observações',
     }
     return Object.entries(form)
       .filter(([k, v]) => String(v ?? '') !== String(project[k] ?? ''))
@@ -139,6 +141,12 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
                 </select>
               </div>
             )}
+            <div>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Observações</label>
+              <textarea value={form.observacoes} onChange={set('observacoes')} rows={3}
+                placeholder="Ex: conferir com cliente a data de entrega de acordo com a finalização da obra"
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
+            </div>
             <div className="flex gap-3 pt-2">
               <button onClick={onClose} className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">Cancelar</button>
               <button onClick={() => setConfirmando(true)} disabled={diff.length === 0}
@@ -733,6 +741,12 @@ export default function ProjetoDetalhe() {
               <EtapaBadge etapa={project.etapa_atual} />
               <span className="text-xs text-gray-400 dark:text-gray-500">Responsável: {project.users?.nome ?? '—'}</span>
             </div>
+            {project.observacoes && (
+              <div className="mt-3 flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-lg px-3 py-2">
+                <span className="text-amber-500 mt-0.5 flex-shrink-0">📝</span>
+                <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">{project.observacoes}</p>
+              </div>
+            )}
           </div>
 
           {/* Resumo financeiro */}
