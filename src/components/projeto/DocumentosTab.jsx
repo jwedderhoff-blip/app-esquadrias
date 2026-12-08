@@ -44,7 +44,7 @@ export default function DocumentosTab({ projectId, etapa, project }) {
       project_id: projectId,
       usuario_id: session.user.id,
       acao: 'documento_excluido',
-      detalhe: `Arquivo "${deleteTarget.nome_arquivo}" excluído. Justificativa: ${justificativa.trim()}`,
+      detalhe: `"${deleteTarget.nome_arquivo}" (etapa: ${ETAPA_LABEL[deleteTarget.etapa] ?? deleteTarget.etapa}) — motivo: ${justificativa.trim()}`,
     })
     toast.success('Documento excluído.')
     setDeleteTarget(null)
@@ -93,11 +93,12 @@ export default function DocumentosTab({ projectId, etapa, project }) {
     }
 
     // Log
+    const fmtSize = (b) => b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`
     await supabase.from('activity_log').insert({
       project_id: projectId,
       usuario_id: session.user.id,
       acao: 'documento_adicionado',
-      detalhe: `Arquivo "${file.name}" adicionado na etapa ${ETAPA_LABEL[filterEtapa]}`,
+      detalhe: `"${file.name}" (${fmtSize(file.size)}) — etapa: ${ETAPA_LABEL[filterEtapa]}`,
     })
 
     // Notificação para supervisores/administradores
