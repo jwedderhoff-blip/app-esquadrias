@@ -29,19 +29,35 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
+  const LABELS = {
+    numero_orcamento: 'Nº orçamento', numero_pedido: 'Nº pedido',
+    titulo: 'Título', cliente: 'Cliente',
+    cliente_cpf_cnpj: 'CPF/CNPJ',
+    cliente_fone: 'Telefone', cliente_email: 'Email cliente',
+    criado_por: 'Responsável',
+    company_id: 'Empresa responsável',
+    observacoes: 'Observações',
+  }
+
   function buildDiff() {
-    const labels = {
-      numero_orcamento: 'Nº orçamento', numero_pedido: 'Nº pedido',
-      titulo: 'Título', cliente: 'Cliente',
-      cliente_cpf_cnpj: 'CPF/CNPJ',
-      cliente_fone: 'Telefone', cliente_email: 'Email cliente',
-      criado_por: 'Responsável',
-      company_id: 'Empresa responsável',
-      observacoes: 'Observações',
-    }
     return Object.entries(form)
       .filter(([k, v]) => String(v ?? '') !== String(project[k] ?? ''))
-      .map(([k]) => labels[k] ?? k)
+      .map(([k]) => LABELS[k] ?? k)
+  }
+
+  function buildDiffDetalhe() {
+    const changed = Object.entries(form)
+      .filter(([k, v]) => String(v ?? '') !== String(project[k] ?? ''))
+    const linhas = changed.map(([k, v]) => {
+      const label = LABELS[k] ?? k
+      const anterior = String(project[k] ?? '').trim() || '—'
+      const novo = String(v ?? '').trim() || '—'
+      if (k === 'observacoes') {
+        return `${label}: "${anterior}" → "${novo}"`
+      }
+      return `${label}: ${anterior} → ${novo}`
+    })
+    return linhas.join(' | ')
   }
 
   async function handleSave() {
@@ -59,12 +75,11 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
         .eq('project_id', project.id)
     }
 
-    const diff = buildDiff()
     await supabase.from('activity_log').insert({
       project_id: project.id,
       usuario_id: session.user.id,
       acao: 'projeto_editado',
-      detalhe: `Campos alterados: ${diff.join(', ')}`,
+      detalhe: buildDiffDetalhe(),
     })
 
     toast.success('Projeto atualizado!')
@@ -371,10 +386,17 @@ export default function ProjetoDetalhe() {
   async function salvarValorContrato() {
     const valor = parseFloat(valorInput.replace(',', '.'))
     if (isNaN(valor) || valor < 0) { toast.error('Valor inválido'); return }
+    const anterior = project.valor_contrato
     const { error } = await supabase.from('projects').update({ valor_contrato: valor }).eq('id', id)
     if (error) { toast.error('Erro ao salvar'); return }
     setProject((p) => ({ ...p, valor_contrato: valor }))
     setEditandoValor(false)
+    const fmtV = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—'
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'projeto_editado',
+      detalhe: `Valor do contrato: ${fmtV(anterior)} → ${fmtV(valor)}`,
+    })
     toast.success('Valor do contrato atualizado')
   }
 
@@ -410,6 +432,12 @@ export default function ProjetoDetalhe() {
     setComprovanteFile(null)
     setModalPagamento(false)
     fetchPagamentos()
+    const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'pagamento_adicionado',
+      detalhe: `${formPagamento.descricao.trim()} — ${fmtBRLLog(valor)}${formPagamento.forma_recebimento ? ` via ${formPagamento.forma_recebimento}` : ''}`,
+    })
     toast.success('Pagamento registrado')
   }
 
@@ -452,6 +480,18 @@ export default function ProjetoDetalhe() {
     }).eq('id', editandoPagamento.id)
     setSavingEditPagamento(false)
     if (error) { toast.error('Erro: ' + error.message); return }
+    const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    const anterior = editandoPagamento
+    const partes = []
+    if (formEditPagamento.descricao.trim() !== (anterior.descricao || '')) partes.push(`descrição: "${anterior.descricao}" → "${formEditPagamento.descricao.trim()}"`)
+    if (valor !== Number(anterior.valor)) partes.push(`valor: ${fmtBRLLog(anterior.valor)} → ${fmtBRLLog(valor)}`)
+    if ((formEditPagamento.forma_recebimento || '') !== (anterior.forma_recebimento || '')) partes.push(`forma: ${anterior.forma_recebimento || '—'} → ${formEditPagamento.forma_recebimento || '—'}`)
+    if (comprovanteEditFile) partes.push('comprovante atualizado')
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'pagamento_editado',
+      detalhe: `${anterior.descricao} — ${partes.length ? partes.join(' | ') : 'sem alterações detectadas'}`,
+    })
     setComprovanteEditFile(null)
     setEditandoPagamento(null)
     setConfirmandoExclusao(false)
@@ -489,6 +529,13 @@ export default function ProjetoDetalhe() {
     const { error } = await supabase.from('pagamentos').insert(rows)
     setSavingParcelamento(false)
     if (error) { toast.error('Erro: ' + error.message); return }
+    const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    const totalParcelas = valorParcela * numParcelas
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'pagamento_adicionado',
+      detalhe: `Parcelamento "${formParcelamento.descricao.trim()}" — ${numParcelas}x ${fmtBRLLog(valorParcela)} = ${fmtBRLLog(totalParcelas)}${formParcelamento.forma_recebimento ? ` via ${formParcelamento.forma_recebimento}` : ''}`,
+    })
     setFormParcelamento({ descricao: '', valorParcela: '', numParcelas: '', primeiroVencimento: '', forma_recebimento: '' })
     setModalParcelamento(false)
     fetchPagamentos()
@@ -496,8 +543,15 @@ export default function ProjetoDetalhe() {
   }
 
   async function excluirPagamento() {
-    const { error } = await supabase.from('pagamentos').delete().eq('id', editandoPagamento.id)
+    const pag = editandoPagamento
+    const { error } = await supabase.from('pagamentos').delete().eq('id', pag.id)
     if (error) { toast.error('Erro ao excluir: ' + error.message); return }
+    const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'pagamento_excluido',
+      detalhe: `${pag.descricao} — ${fmtBRLLog(pag.valor)}${pag.pago ? ' (já pago)' : ''}`,
+    })
     setEditandoPagamento(null)
     setComprovanteEditFile(null)
     fetchPagamentos()
@@ -507,13 +561,21 @@ export default function ProjetoDetalhe() {
   async function darBaixa() {
     if (!formBaixa.data_pagamento) { toast.error('Informe a data do recebimento'); return }
     setSavingBaixa(true)
+    const forma = formBaixa.forma_recebimento || modalBaixa.forma_recebimento || null
     const { error } = await supabase.from('pagamentos').update({
       pago: true,
       data_pagamento: formBaixa.data_pagamento,
-      forma_recebimento: formBaixa.forma_recebimento || modalBaixa.forma_recebimento || null,
+      forma_recebimento: forma,
     }).eq('id', modalBaixa.id)
     setSavingBaixa(false)
     if (error) { toast.error('Erro: ' + error.message); return }
+    const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    const [a, m, d] = formBaixa.data_pagamento.split('-')
+    await supabase.from('activity_log').insert({
+      project_id: id, usuario_id: session.user.id,
+      acao: 'pagamento_recebido',
+      detalhe: `${modalBaixa.descricao} — ${fmtBRLLog(modalBaixa.valor)} recebido em ${d}/${m}/${a}${forma ? ` via ${forma}` : ''}`,
+    })
     setModalBaixa(null)
     fetchPagamentos()
     toast.success('Baixa registrada')

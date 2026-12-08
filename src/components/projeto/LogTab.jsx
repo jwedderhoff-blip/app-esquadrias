@@ -4,11 +4,17 @@ import Spinner from '../ui/Spinner'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
-const ACAO_LABEL = {
-  projeto_criado: 'Projeto criado',
-  etapa_avancada: 'Etapa avançada',
-  documento_adicionado: 'Documento adicionado',
-  checklist_atualizado: 'Checklist atualizado',
+const ACAO_META = {
+  projeto_criado:      { label: 'Projeto criado',       cor: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' },
+  projeto_editado:     { label: 'Projeto editado',       cor: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' },
+  etapa_avancada:      { label: 'Etapa avançada',        cor: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400' },
+  documento_adicionado:{ label: 'Documento adicionado',  cor: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' },
+  documento_excluido:  { label: 'Documento excluído',    cor: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' },
+  checklist_atualizado:{ label: 'Checklist atualizado',  cor: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' },
+  pagamento_adicionado:{ label: 'Pagamento lançado',     cor: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' },
+  pagamento_editado:   { label: 'Pagamento editado',     cor: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' },
+  pagamento_excluido:  { label: 'Pagamento excluído',    cor: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' },
+  pagamento_recebido:  { label: 'Baixa registrada',      cor: 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400' },
 }
 
 export default function LogTab({ projectId }) {
@@ -49,7 +55,14 @@ export default function LogTab({ projectId }) {
                     {format(new Date(log.criado_em), "dd/MM/yy HH:mm", { locale: ptBR })}
                   </td>
                   <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{log.users?.nome ?? '—'}</td>
-                  <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{ACAO_LABEL[log.acao] ?? log.acao}</td>
+                  <td className="px-5 py-3">
+                    {(() => {
+                      const meta = ACAO_META[log.acao]
+                      return meta
+                        ? <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${meta.cor}`}>{meta.label}</span>
+                        : <span className="text-xs text-gray-500">{log.acao}</span>
+                    })()}
+                  </td>
                   <td className="px-5 py-3 text-gray-500 dark:text-gray-400 hidden sm:table-cell">{log.detalhe}</td>
                 </tr>
               ))}
