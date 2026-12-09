@@ -774,7 +774,7 @@ export default function ProjetoDetalhe() {
             </div>
             <div className="flex items-center gap-3 mt-2">
               <EtapaBadge etapa={project.etapa_atual} />
-              <span className="text-xs text-gray-400 dark:text-gray-500">Responsável: {project.users?.nome ?? '—'}</span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">Responsável: {usuarios.find((u) => u.id === project.criado_por)?.nome ?? project.users?.nome ?? '—'}</span>
             </div>
             {project.observacoes && (
               <div className="mt-3 flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-lg px-3 py-2">
