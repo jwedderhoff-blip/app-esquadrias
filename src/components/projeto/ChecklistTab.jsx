@@ -157,6 +157,7 @@ function Field({ field, value, onChange, users }) {
 function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
   const { session } = useAuth()
   const addDocRef = useRef(null)
+  const pendingLogs = useRef([])
 
   function initOrcamentos() {
     const d = item.dados || {}
@@ -243,9 +244,11 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
       setOrcamentos((prev) => prev.map((o) => o.id === editingId
         ? { ...o, fornecedor: form.fornecedor, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url }
         : o))
+      pendingLogs.current.push({ acao: 'orcamento_editado', detalhe: `Orçamento de "${form.fornecedor}" editado` })
     } else {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       setOrcamentos((prev) => [...prev, { id, fornecedor: form.fornecedor, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url, aprovado: false, aprovado_em: null, data_entrega: '', tipo_compra: '', percentual_compra: '', obs_compra: '' }])
+      pendingLogs.current.push({ acao: 'orcamento_adicionado', detalhe: `Orçamento de "${form.fornecedor}" adicionado` })
     }
     setShowForm(false); setEditingId(null)
   }
@@ -261,12 +264,16 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
 
   function confirmarAprovacao() {
     if (!aprovForm.data_entrega || !aprovForm.tipo_compra) { toast.error('Informe data prevista de entrega e tipo de compra.'); return }
+    const orc = orcamentos.find((o) => o.id === aprovandoId)
     setOrcamentos((prev) => prev.map((o) => o.id === aprovandoId ? { ...o, aprovado: true, aprovado_em: new Date().toISOString(), ...aprovForm } : o))
+    if (orc) pendingLogs.current.push({ acao: 'orcamento_aprovado', detalhe: `Orçamento de "${orc.fornecedor}" aprovado para compra` })
     setAprovandoId(null)
   }
 
   function desaprovar(id) {
+    const orc = orcamentos.find((o) => o.id === id)
     setOrcamentos((prev) => prev.map((o) => o.id === id ? { ...o, aprovado: false, aprovado_em: null, data_entrega: '', tipo_compra: '', percentual_compra: '', obs_compra: '' } : o))
+    if (orc) pendingLogs.current.push({ acao: 'orcamento_desaprovado', detalhe: `Aprovação do orçamento "${orc.fornecedor}" revertida` })
   }
 
   // Documentos gerais (anexos avulsos)
@@ -334,6 +341,10 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     }
     const { error } = await supabase.from('checklist_items').update(update).eq('id', item.id)
     if (error) { toast.error('Erro: ' + error.message); setSaving(false); return }
+    const logs = pendingLogs.current.splice(0)
+    for (const log of logs) {
+      await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: log.acao, p_detalhe: log.detalhe })
+    }
     toast.success(temAprovado ? 'Orçamentos registrados!' : 'Orçamentos salvos — aprove um para concluir.')
     onDone(); onClose()
   }
