@@ -91,12 +91,7 @@ export default function NovoProjeto() {
     })
 
     // Log
-    await supabase.from('activity_log').insert({
-      project_id: project.id,
-      usuario_id: session.user.id,
-      acao: 'projeto_criado',
-      detalhe: `Projeto "${titulo}" criado`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: project.id, p_acao: 'projeto_criado', p_detalhe: `Projeto "${titulo}" criado` })
 
     toast.success('Projeto criado com sucesso!')
     navigate(`/projetos/${project.id}`)

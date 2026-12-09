@@ -40,12 +40,7 @@ export default function DocumentosTab({ projectId, etapa, project }) {
     setDeleting(true)
     const { error } = await supabase.from('documents').delete().eq('id', deleteTarget.id)
     if (error) { toast.error('Erro ao excluir: ' + error.message); setDeleting(false); return }
-    await supabase.from('activity_log').insert({
-      project_id: projectId,
-      usuario_id: session.user.id,
-      acao: 'documento_excluido',
-      detalhe: `"${deleteTarget.nome_arquivo}" (etapa: ${ETAPA_LABEL[deleteTarget.etapa] ?? deleteTarget.etapa}) — motivo: ${justificativa.trim()}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: 'documento_excluido', p_detalhe: `"${deleteTarget.nome_arquivo}" (etapa: ${ETAPA_LABEL[deleteTarget.etapa] ?? deleteTarget.etapa}) — motivo: ${justificativa.trim()}` })
     toast.success('Documento excluído.')
     setDeleteTarget(null)
     setJustificativa('')
@@ -94,12 +89,7 @@ export default function DocumentosTab({ projectId, etapa, project }) {
 
     // Log
     const fmtSize = (b) => b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`
-    await supabase.from('activity_log').insert({
-      project_id: projectId,
-      usuario_id: session.user.id,
-      acao: 'documento_adicionado',
-      detalhe: `"${file.name}" (${fmtSize(file.size)}) — etapa: ${ETAPA_LABEL[filterEtapa]}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: 'documento_adicionado', p_detalhe: `"${file.name}" (${fmtSize(file.size)}) — etapa: ${ETAPA_LABEL[filterEtapa]}` })
 
     // Notificação para supervisores/administradores
     const { data: notifyUsers } = await supabase

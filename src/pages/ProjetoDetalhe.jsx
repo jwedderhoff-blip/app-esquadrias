@@ -75,12 +75,7 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
         .eq('project_id', project.id)
     }
 
-    await supabase.from('activity_log').insert({
-      project_id: project.id,
-      usuario_id: session.user.id,
-      acao: 'projeto_editado',
-      detalhe: buildDiffDetalhe(),
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: project.id, p_acao: 'projeto_editado', p_detalhe: buildDiffDetalhe() })
 
     toast.success('Projeto atualizado!')
     setLoading(false)
@@ -392,11 +387,7 @@ export default function ProjetoDetalhe() {
     setProject((p) => ({ ...p, valor_contrato: valor }))
     setEditandoValor(false)
     const fmtV = (v) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—'
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'projeto_editado',
-      detalhe: `Valor do contrato: ${fmtV(anterior)} → ${fmtV(valor)}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'projeto_editado', p_detalhe: `Valor do contrato: ${fmtV(anterior)} → ${fmtV(valor)}` })
     toast.success('Valor do contrato atualizado')
   }
 
@@ -433,11 +424,7 @@ export default function ProjetoDetalhe() {
     setModalPagamento(false)
     fetchPagamentos()
     const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'pagamento_adicionado',
-      detalhe: `${formPagamento.descricao.trim()} — ${fmtBRLLog(valor)}${formPagamento.forma_recebimento ? ` via ${formPagamento.forma_recebimento}` : ''}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'pagamento_adicionado', p_detalhe: `${formPagamento.descricao.trim()} — ${fmtBRLLog(valor)}${formPagamento.forma_recebimento ? ` via ${formPagamento.forma_recebimento}` : ''}` })
     toast.success('Pagamento registrado')
   }
 
@@ -487,11 +474,7 @@ export default function ProjetoDetalhe() {
     if (valor !== Number(anterior.valor)) partes.push(`valor: ${fmtBRLLog(anterior.valor)} → ${fmtBRLLog(valor)}`)
     if ((formEditPagamento.forma_recebimento || '') !== (anterior.forma_recebimento || '')) partes.push(`forma: ${anterior.forma_recebimento || '—'} → ${formEditPagamento.forma_recebimento || '—'}`)
     if (comprovanteEditFile) partes.push('comprovante atualizado')
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'pagamento_editado',
-      detalhe: `${anterior.descricao} — ${partes.length ? partes.join(' | ') : 'sem alterações detectadas'}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'pagamento_editado', p_detalhe: `${anterior.descricao} — ${partes.length ? partes.join(' | ') : 'sem alterações detectadas'}` })
     setComprovanteEditFile(null)
     setEditandoPagamento(null)
     setConfirmandoExclusao(false)
@@ -531,11 +514,7 @@ export default function ProjetoDetalhe() {
     if (error) { toast.error('Erro: ' + error.message); return }
     const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
     const totalParcelas = valorParcela * numParcelas
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'pagamento_adicionado',
-      detalhe: `Parcelamento "${formParcelamento.descricao.trim()}" — ${numParcelas}x ${fmtBRLLog(valorParcela)} = ${fmtBRLLog(totalParcelas)}${formParcelamento.forma_recebimento ? ` via ${formParcelamento.forma_recebimento}` : ''}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'pagamento_adicionado', p_detalhe: `Parcelamento "${formParcelamento.descricao.trim()}" — ${numParcelas}x ${fmtBRLLog(valorParcela)} = ${fmtBRLLog(totalParcelas)}${formParcelamento.forma_recebimento ? ` via ${formParcelamento.forma_recebimento}` : ''}` })
     setFormParcelamento({ descricao: '', valorParcela: '', numParcelas: '', primeiroVencimento: '', forma_recebimento: '' })
     setModalParcelamento(false)
     fetchPagamentos()
@@ -547,11 +526,7 @@ export default function ProjetoDetalhe() {
     const { error } = await supabase.from('pagamentos').delete().eq('id', pag.id)
     if (error) { toast.error('Erro ao excluir: ' + error.message); return }
     const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'pagamento_excluido',
-      detalhe: `${pag.descricao} — ${fmtBRLLog(pag.valor)}${pag.pago ? ' (já pago)' : ''}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'pagamento_excluido', p_detalhe: `${pag.descricao} — ${fmtBRLLog(pag.valor)}${pag.pago ? ' (já pago)' : ''}` })
     setEditandoPagamento(null)
     setComprovanteEditFile(null)
     fetchPagamentos()
@@ -571,11 +546,7 @@ export default function ProjetoDetalhe() {
     if (error) { toast.error('Erro: ' + error.message); return }
     const fmtBRLLog = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
     const [a, m, d] = formBaixa.data_pagamento.split('-')
-    await supabase.from('activity_log').insert({
-      project_id: id, usuario_id: session.user.id,
-      acao: 'pagamento_recebido',
-      detalhe: `${modalBaixa.descricao} — ${fmtBRLLog(modalBaixa.valor)} recebido em ${d}/${m}/${a}${forma ? ` via ${forma}` : ''}`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'pagamento_recebido', p_detalhe: `${modalBaixa.descricao} — ${fmtBRLLog(modalBaixa.valor)} recebido em ${d}/${m}/${a}${forma ? ` via ${forma}` : ''}` })
     setModalBaixa(null)
     fetchPagamentos()
     toast.success('Baixa registrada')
@@ -729,12 +700,7 @@ export default function ProjetoDetalhe() {
     }
 
     // Log
-    await supabase.from('activity_log').insert({
-      project_id: id,
-      usuario_id: session.user.id,
-      acao: 'etapa_avancada',
-      detalhe: `Etapa avançada de "${ETAPAS[currentIdx].label}" para "${ETAPAS[currentIdx + 1].label}"`,
-    })
+    await supabase.rpc('insert_activity_log', { p_project_id: id, p_acao: 'etapa_avancada', p_detalhe: `Etapa avançada de "${ETAPAS[currentIdx].label}" para "${ETAPAS[currentIdx + 1].label}"` })
 
     toast.success(`Avançado para: ${ETAPAS[currentIdx + 1].label}`)
     // Forçar reload completo para garantir que todos os estados atualizem
