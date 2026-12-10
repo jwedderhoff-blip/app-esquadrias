@@ -155,7 +155,8 @@ function Field({ field, value, onChange, users }) {
 
 // ── Modal de orçamentos → aprovação de compra ────────────────
 function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
+  const isAdmin = ['administrador', 'super_admin'].includes(profile?.perfil)
   const addDocRef = useRef(null)
   const pendingLogs = useRef([])
 
@@ -225,7 +226,9 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     if (orcId === '__form__') {
       setFF('arquivo_nome', file.name); setFF('arquivo_url', publicUrl)
     } else {
+      const orc = orcamentos.find((o) => o.id === orcId)
       setOrcamentos((prev) => prev.map((o) => o.id === orcId ? { ...o, arquivo_nome: file.name, arquivo_url: publicUrl } : o))
+      if (orc) pendingLogs.current.push({ acao: 'orcamento_arquivo_adicionado', detalhe: `Arquivo "${file.name}" adicionado ao orçamento de "${orc.fornecedor}"` })
     }
     e.target.value = ''
     setUploading(false)
@@ -236,6 +239,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     const storagePath = orc.arquivo_url?.split('/storage/v1/object/public/documents/')?.[1]
     if (storagePath) await supabase.storage.from('documents').remove([storagePath])
     setOrcamentos((prev) => prev.map((o) => o.id === orc.id ? { ...o, arquivo_nome: '', arquivo_url: '' } : o))
+    pendingLogs.current.push({ acao: 'orcamento_arquivo_removido', detalhe: `Arquivo "${orc.arquivo_nome}" removido do orçamento de "${orc.fornecedor}"` })
   }
 
   function saveForm() {
@@ -253,7 +257,11 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     setShowForm(false); setEditingId(null)
   }
 
-  function removeOrcamento(id) { setOrcamentos((prev) => prev.filter((o) => o.id !== id)) }
+  function removeOrcamento(id) {
+    const orc = orcamentos.find((o) => o.id === id)
+    setOrcamentos((prev) => prev.filter((o) => o.id !== id))
+    if (orc) pendingLogs.current.push({ acao: 'orcamento_removido', detalhe: `Orçamento de "${orc.fornecedor}" removido` })
+  }
 
   function startAprovar(id) {
     const orc = orcamentos.find((o) => o.id === id)
@@ -292,6 +300,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     }).select().single()
     if (doc) syncToDrive({ documentId: doc.id, urlStorage: publicUrl, fileName: file.name, mimeType: file.type, companyId: project?.company_id, projectTitulo: project?.titulo, etapa })
     setDocs((prev) => [...prev, doc])
+    await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: 'documento_adicionado', p_detalhe: `Documento "${file.name}" adicionado ao checklist (${etapa})` })
     e.target.value = ''
     setUploading(false)
   }
@@ -302,6 +311,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     if (storagePath) await supabase.storage.from('documents').remove([storagePath])
     await supabase.from('documents').delete().eq('id', doc.id)
     setDocs((prev) => prev.filter((d) => d.id !== doc.id))
+    await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: 'documento_excluido', p_detalhe: `Documento "${doc.nome_arquivo}" excluído do checklist (${etapa})` })
     toast.success('Documento excluído.')
   }
 
@@ -318,6 +328,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
     await supabase.from('documents').update({ nome_arquivo: file.name, url_storage: publicUrl }).eq('id', doc.id)
     setDocs((prev) => prev.map((d) => d.id === doc.id ? { ...d, nome_arquivo: file.name, url_storage: publicUrl } : d))
+    await supabase.rpc('insert_activity_log', { p_project_id: projectId, p_acao: 'documento_substituido', p_detalhe: `Documento "${doc.nome_arquivo}" substituído por "${file.name}" no checklist (${etapa})` })
     e.target.value = ''
     setUploading(false)
     toast.success('Documento substituído.')
@@ -446,10 +457,12 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                       <ArrowPathIcon className="w-4 h-4" />
                     </button>
                   )}
-                  <button type="button" onClick={() => startEdit(orc)}
-                    className="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                    <PencilSquareIcon className="w-4 h-4" />
-                  </button>
+                  {(!orc.aprovado || isAdmin) && (
+                    <button type="button" onClick={() => startEdit(orc)}
+                      className="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                      <PencilSquareIcon className="w-4 h-4" />
+                    </button>
+                  )}
                   <button type="button" onClick={() => removeOrcamento(orc.id)}
                     className="text-gray-300 hover:text-red-500 transition-colors">
                     <TrashIcon className="w-4 h-4" />
