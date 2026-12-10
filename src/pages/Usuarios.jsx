@@ -211,8 +211,24 @@ export default function Usuarios() {
   const [modal, setModal] = useState(null)
 
   async function fetchUsers() {
+    if (!companyId) {
+      // super_admin: vê todos
+      const { data } = await supabase.from('users').select('*, companies!users_company_id_fkey(nome)').order('nome')
+      setUsers(data || [])
+      setLoading(false)
+      return
+    }
+    // Coleta IDs de usuários com acesso via user_company_access
+    const { data: accessRows } = await supabase
+      .from('user_company_access').select('user_id').eq('company_id', companyId)
+    const accessIds = (accessRows || []).map((r) => r.user_id)
+    // Busca usuários: company_id direto OU acesso multi-empresa
     let q = supabase.from('users').select('*, companies!users_company_id_fkey(nome)').order('nome')
-    if (companyId) q = q.eq('company_id', companyId)
+    if (accessIds.length) {
+      q = q.or(`company_id.eq.${companyId},id.in.(${accessIds.join(',')})`)
+    } else {
+      q = q.eq('company_id', companyId)
+    }
     const { data } = await q
     setUsers(data || [])
     setLoading(false)
