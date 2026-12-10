@@ -1412,6 +1412,7 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
   const [users, setUsers] = useState([])
   const [contratoDocUrl, setContratoDocUrl] = useState(null)
   const [contratoDocLoading, setContratoDocLoading] = useState(false)
+  const [descDocUrl, setDescDocUrl] = useState(null)
   const [docByItemId, setDocByItemId] = useState({})
 
   const done = items.filter((i) => i.concluido).length
@@ -1458,6 +1459,15 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
   const itemPrazoCard = pedidoItems.find((i) => i.descricao === 'Prazo solicitado pelo cliente')
   const itemRespCard = pedidoItems.find((i) => i.descricao === 'Responsável interno atribuído')
   const itemDescCard = pedidoItems.find((i) => i.descricao === 'Descrição do produto solicitado')
+
+  // Carrega URL do documento de descrição do pedido
+  useEffect(() => {
+    if (!itemDescCard?.concluido) return
+    supabase.from('documents').select('url_storage, nome_arquivo')
+      .eq('checklist_item_id', itemDescCard.id)
+      .order('enviado_em', { ascending: false }).limit(1)
+      .then(({ data }) => { if (data?.[0]) setDescDocUrl(data[0].url_storage) })
+  }, [itemDescCard?.id, itemDescCard?.concluido])
 
   // Countdown do prazo do pedido
   const prazoDeadline = etapa === 'pedido' ? (itemPrazoCard?.dados?.prazo ?? null) : null
@@ -1792,11 +1802,19 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
                         {itemDescCard?.concluido && (
                           <div className="flex gap-2 text-xs items-center">
                             <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">Descrição:</span>
-                            <button type="button" onClick={() => setPedidoModal(true)}
-                              className="text-blue-600 dark:text-blue-400 hover:underline font-medium flex items-center gap-1">
-                              <PaperClipIcon className="w-3 h-3" />
-                              Ver arquivo
-                            </button>
+                            {descDocUrl ? (
+                              <a href={descDocUrl} target="_blank" rel="noreferrer"
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium flex items-center gap-1">
+                                <PaperClipIcon className="w-3 h-3" />
+                                Ver arquivo
+                              </a>
+                            ) : (
+                              <button type="button" onClick={() => setPedidoModal(true)}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium flex items-center gap-1">
+                                <PaperClipIcon className="w-3 h-3" />
+                                Ver arquivo
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
