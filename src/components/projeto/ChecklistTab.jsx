@@ -196,7 +196,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [aprovandoId, setAprovandoId] = useState(null)
-  const emptyOrc = { fornecedor: '', material: '', valor: '', previsao_entrega: '', arquivo_nome: '', arquivo_url: '' }
+  const emptyOrc = { fornecedor: '', numero_orcamento: '', material: '', valor: '', previsao_entrega: '', arquivo_nome: '', arquivo_url: '' }
   const emptyAprov = { data_entrega: '', tipo_compra: '', percentual_compra: '', obs_compra: '' }
   const [form, setFormState] = useState(emptyOrc)
   const [aprovForm, setAprovForm] = useState(emptyAprov)
@@ -214,7 +214,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
 
   function startAdd() { setFormState(emptyOrc); setEditingId(null); setShowForm(true); setAprovandoId(null) }
   function startEdit(orc) {
-    setFormState({ fornecedor: orc.fornecedor, material: orc.material || '', valor: orc.valor || '', previsao_entrega: orc.previsao_entrega || '', arquivo_nome: orc.arquivo_nome || '', arquivo_url: orc.arquivo_url || '' })
+    setFormState({ fornecedor: orc.fornecedor, numero_orcamento: orc.numero_orcamento || '', material: orc.material || '', valor: orc.valor || '', previsao_entrega: orc.previsao_entrega || '', arquivo_nome: orc.arquivo_nome || '', arquivo_url: orc.arquivo_url || '' })
     setEditingId(orc.id); setShowForm(true); setAprovandoId(null)
   }
   function cancelForm() { setShowForm(false); setEditingId(null) }
@@ -233,7 +233,10 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     } else {
       const orc = orcamentos.find((o) => o.id === orcId)
       setOrcamentos((prev) => prev.map((o) => o.id === orcId ? { ...o, arquivo_nome: file.name, arquivo_url: publicUrl } : o))
-      if (orc) pendingLogs.current.push({ acao: 'orcamento_arquivo_adicionado', detalhe: `Arquivo "${file.name}" adicionado ao orçamento de "${orc.fornecedor}"` })
+      if (orc) {
+        const ref = orc.numero_orcamento ? `"${orc.fornecedor}" (Nº ${orc.numero_orcamento})` : `"${orc.fornecedor}"`
+        pendingLogs.current.push({ acao: 'orcamento_arquivo_adicionado', detalhe: `Arquivo "${file.name}" adicionado ao orçamento de ${ref}` })
+      }
     }
     e.target.value = ''
     setUploading(false)
@@ -244,18 +247,19 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     const storagePath = orc.arquivo_url?.split('/storage/v1/object/public/documents/')?.[1]
     if (storagePath) await supabase.storage.from('documents').remove([storagePath])
     setOrcamentos((prev) => prev.map((o) => o.id === orc.id ? { ...o, arquivo_nome: '', arquivo_url: '' } : o))
-    pendingLogs.current.push({ acao: 'orcamento_arquivo_removido', detalhe: `Arquivo "${orc.arquivo_nome}" removido do orçamento de "${orc.fornecedor}"` })
+    const ref = orc.numero_orcamento ? `"${orc.fornecedor}" (Nº ${orc.numero_orcamento})` : `"${orc.fornecedor}"`
+    pendingLogs.current.push({ acao: 'orcamento_arquivo_removido', detalhe: `Arquivo "${orc.arquivo_nome}" removido do orçamento de ${ref}` })
   }
 
   function saveForm() {
     if (!form.fornecedor) { toast.error('Informe o fornecedor.'); return }
     if (editingId) {
       setOrcamentos((prev) => prev.map((o) => o.id === editingId
-        ? { ...o, fornecedor: form.fornecedor, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url }
+        ? { ...o, fornecedor: form.fornecedor, numero_orcamento: form.numero_orcamento, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url }
         : o))
     } else {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-      setOrcamentos((prev) => [...prev, { id, fornecedor: form.fornecedor, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url, aprovado: false, aprovado_em: null, data_entrega: '', tipo_compra: '', percentual_compra: '', obs_compra: '' }])
+      setOrcamentos((prev) => [...prev, { id, fornecedor: form.fornecedor, numero_orcamento: form.numero_orcamento, material: form.material, valor: form.valor, previsao_entrega: form.previsao_entrega, arquivo_nome: form.arquivo_nome, arquivo_url: form.arquivo_url, aprovado: false, aprovado_em: null, data_entrega: '', tipo_compra: '', percentual_compra: '', obs_compra: '' }])
     }
     setShowForm(false); setEditingId(null)
   }
@@ -356,19 +360,21 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     const orcLogs = []
     for (const orc of orcamentos) {
       const init = initMap.get(orc.id)
+      const orcRef = (o) => o.numero_orcamento ? `"${o.fornecedor}" (Nº ${o.numero_orcamento})` : `"${o.fornecedor}"`
       if (!init) {
-        orcLogs.push({ acao: 'orcamento_adicionado', detalhe: `Orçamento de "${orc.fornecedor}" adicionado` })
+        orcLogs.push({ acao: 'orcamento_adicionado', detalhe: `Orçamento de ${orcRef(orc)} adicionado` })
       } else if (orc.aprovado && !init.aprovado) {
-        orcLogs.push({ acao: 'orcamento_aprovado', detalhe: `Orçamento de "${orc.fornecedor}" aprovado para compra` })
+        orcLogs.push({ acao: 'orcamento_aprovado', detalhe: `Orçamento de ${orcRef(orc)} aprovado para compra` })
       } else if (!orc.aprovado && init.aprovado) {
-        orcLogs.push({ acao: 'orcamento_desaprovado', detalhe: `Aprovação do orçamento "${orc.fornecedor}" revertida` })
-      } else if (init && (orc.fornecedor !== init.fornecedor || orc.material !== init.material || orc.valor !== init.valor || orc.previsao_entrega !== init.previsao_entrega)) {
-        orcLogs.push({ acao: 'orcamento_editado', detalhe: `Orçamento de "${orc.fornecedor}" editado` })
+        orcLogs.push({ acao: 'orcamento_desaprovado', detalhe: `Aprovação do orçamento ${orcRef(orc)} revertida` })
+      } else if (init && (orc.fornecedor !== init.fornecedor || orc.numero_orcamento !== init.numero_orcamento || orc.material !== init.material || orc.valor !== init.valor || orc.previsao_entrega !== init.previsao_entrega)) {
+        orcLogs.push({ acao: 'orcamento_editado', detalhe: `Orçamento de ${orcRef(orc)} editado` })
       }
     }
     for (const init of (initialOrcamentos.current || [])) {
       if (!currIds.has(init.id)) {
-        orcLogs.push({ acao: 'orcamento_removido', detalhe: `Orçamento de "${init.fornecedor}" removido` })
+        const initRef = init.numero_orcamento ? `"${init.fornecedor}" (Nº ${init.numero_orcamento})` : `"${init.fornecedor}"`
+        orcLogs.push({ acao: 'orcamento_removido', detalhe: `Orçamento de ${initRef} removido` })
       }
     }
     // Logs de arquivo pendentes (adicionado/removido direto no storage)
@@ -420,6 +426,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                       </span>
                     )}
                   </div>
+                  {orc.numero_orcamento && <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">Nº {orc.numero_orcamento}</p>}
                   {orc.material && <p className="text-xs text-blue-600 dark:text-blue-400 truncate mt-0.5">{orc.material}</p>}
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                     {orc.valor && <span>R$ {parseFloat(orc.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>}
@@ -567,6 +574,11 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Fornecedor *</label>
               <input value={form.fornecedor} onChange={(e) => setFF('fornecedor', e.target.value)}
                 placeholder="Nome do fornecedor" className={base} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nº do orçamento <span className="text-gray-400 font-normal">(opcional)</span></label>
+              <input value={form.numero_orcamento} onChange={(e) => setFF('numero_orcamento', e.target.value)}
+                placeholder="Ex.: ORC-2024-001" className={base} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Material / referência <span className="text-gray-400 font-normal">(opcional)</span></label>
