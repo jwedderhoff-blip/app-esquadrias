@@ -191,6 +191,8 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     return initial
   })
   const [docs, setDocs] = useState([])
+  const [croqui, setCroqui] = useState({ url: item.dados?.croqui_url || '', nome: item.dados?.croqui_nome || '' })
+  const croquiRef = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [showForm, setShowForm] = useState(false)
@@ -335,6 +337,27 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     toast.success('Documento substituído.')
   }
 
+  async function handleCroquiUpload(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    const ext = file.name.split('.').pop()
+    const path = `${projectId}/${etapa}/croqui-${Date.now()}.${ext}`
+    const { error } = await supabase.storage.from('documents').upload(path, file, { upsert: false })
+    if (error) { toast.error('Erro ao enviar croqui: ' + error.message); setUploading(false); return }
+    const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
+    setCroqui({ url: publicUrl, nome: file.name })
+    e.target.value = ''
+    setUploading(false)
+  }
+
+  async function handleCroquiRemove() {
+    if (!confirm(`Excluir o croqui "${croqui.nome}"?`)) return
+    const storagePath = croqui.url?.split('/storage/v1/object/public/documents/')?.[1]
+    if (storagePath) await supabase.storage.from('documents').remove([storagePath])
+    setCroqui({ url: '', nome: '' })
+  }
+
   async function handleSave() {
     if (orcamentos.length === 0) { toast.error('Registre ao menos um orçamento.'); return }
     setSaving(true)
@@ -346,7 +369,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
       percentual_compra: o.percentual_compra, obs_compra: o.obs_compra,
     }))
     const update = {
-      dados: { orcamentos, compras },
+      dados: { orcamentos, compras, croqui_url: croqui.url || null, croqui_nome: croqui.nome || null },
       concluido: temAprovado,
       concluido_por: temAprovado ? session.user.id : null,
       concluido_em: temAprovado ? new Date().toISOString() : null,
@@ -639,6 +662,48 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
             + Adicionar orçamento recebido
           </button>
         )}
+
+        {/* ─── Croqui do projeto ─── */}
+        <div className="mb-5">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Croqui do projeto</p>
+            {orcamentos.length > 0 && !croqui.url && (
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">
+                Recomendado
+              </span>
+            )}
+          </div>
+          {orcamentos.length > 0 && !croqui.url && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-lg px-3 py-2 mb-2">
+              Anexe o croqui para servir como referência de conferência dos materiais adquiridos.
+            </p>
+          )}
+          {croqui.url ? (
+            <div className="flex items-center gap-2 px-3 py-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
+              <PaperClipIcon className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 flex-shrink-0" />
+              <a href={croqui.url} target="_blank" rel="noreferrer"
+                className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline flex-1 truncate">
+                {croqui.nome}
+              </a>
+              <button type="button" title="Substituir" onClick={() => croquiRef.current?.click()}
+                className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
+                <ArrowPathIcon className="w-3.5 h-3.5" />
+              </button>
+              <button type="button" title="Excluir" onClick={handleCroquiRemove}
+                className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                <TrashIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" disabled={uploading} onClick={() => croquiRef.current?.click()}
+              className="w-full border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2.5 text-xs text-gray-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50">
+              {uploading ? 'Enviando...' : '+ Anexar croqui do projeto'}
+            </button>
+          )}
+          <input ref={croquiRef} type="file" className="hidden"
+            accept=".pdf,.doc,.docx,.dwg,.dxf,.jpg,.jpeg,.png"
+            onChange={handleCroquiUpload} />
+        </div>
 
         {/* Documentos gerais */}
         {docs.length > 0 && (
