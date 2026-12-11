@@ -359,7 +359,6 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
   }
 
   async function handleSave() {
-    if (orcamentos.length === 0) { toast.error('Registre ao menos um orçamento.'); return }
     setSaving(true)
     const aprovadosList = orcamentos.filter((o) => o.aprovado)
     const temAprovado = aprovadosList.length > 0
@@ -582,7 +581,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
 
           {orcamentos.length === 0 && !showForm && (
             <p className="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2">
-              Nenhum orçamento registrado. Adicione ao menos um.
+              Nenhum orçamento registrado. Adicione os orçamentos recebidos ou salve o croqui e documentos.
             </p>
           )}
         </div>
