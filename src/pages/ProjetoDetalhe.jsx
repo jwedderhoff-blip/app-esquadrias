@@ -45,16 +45,21 @@ function ModalEditarProjeto({ project, usuarios, onClose, onSaved, session, isSu
       .map(([k]) => LABELS[k] ?? k)
   }
 
+  function resolveValor(k, val) {
+    if (!val) return '—'
+    if (k === 'criado_por') return usuarios.find((u) => u.id === val)?.nome ?? val
+    if (k === 'company_id') return (companies || []).find((c) => c.id === val)?.nome ?? val
+    return String(val).trim() || '—'
+  }
+
   function buildDiffDetalhe() {
     const changed = Object.entries(form)
       .filter(([k, v]) => String(v ?? '') !== String(project[k] ?? ''))
     const linhas = changed.map(([k, v]) => {
       const label = LABELS[k] ?? k
-      const anterior = String(project[k] ?? '').trim() || '—'
-      const novo = String(v ?? '').trim() || '—'
-      if (k === 'observacoes') {
-        return `${label}: "${anterior}" → "${novo}"`
-      }
+      const anterior = resolveValor(k, project[k])
+      const novo = resolveValor(k, v)
+      if (k === 'observacoes') return `${label}: "${anterior}" → "${novo}"`
       return `${label}: ${anterior} → ${novo}`
     })
     return linhas.join(' | ')
