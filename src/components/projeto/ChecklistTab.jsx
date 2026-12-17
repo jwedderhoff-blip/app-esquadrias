@@ -806,16 +806,18 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
                     <PaperClipIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                     <a href={d.url_storage} target="_blank" rel="noreferrer"
                       className="text-xs text-gray-600 dark:text-gray-400 hover:underline flex-1 truncate">{d.nome_arquivo}</a>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                      <button type="button" title="Substituir" onClick={() => replaceRef.current?.click()}
-                        className="text-gray-400 hover:text-blue-500 transition-colors">
-                        <ArrowPathIcon className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" title="Excluir" onClick={() => handleGlobalFileDelete(d)}
-                        className="text-gray-400 hover:text-red-500 transition-colors">
-                        <TrashIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                        <button type="button" title="Substituir" onClick={() => replaceRef.current?.click()}
+                          className="text-gray-400 hover:text-blue-500 transition-colors">
+                          <ArrowPathIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" title="Excluir" onClick={() => handleGlobalFileDelete(d)}
+                          className="text-gray-400 hover:text-red-500 transition-colors">
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                     <input ref={replaceRef} type="file" className="hidden"
                       accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
                       onChange={(e) => handleGlobalFileReplace(d, e)} />
