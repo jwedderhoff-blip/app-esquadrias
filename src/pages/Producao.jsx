@@ -21,15 +21,23 @@ export default function Producao() {
     setSearched(true)
 
     const q = query.trim()
+    const isNumeric = /^\d+$/.test(q)
 
-    // 1. Busca projetos por número ou cliente
-    const { data: projects, error } = await supabase
+    // 1. Busca projetos por número (eq) ou nome do cliente (ilike)
+    let projectQuery = supabase
       .from('projects')
       .select('id, numero, nome_cliente, etapa')
       .eq('company_id', companyId)
-      .or(`numero.ilike.%${q}%,nome_cliente.ilike.%${q}%`)
       .order('numero', { ascending: false })
       .limit(30)
+
+    if (isNumeric) {
+      projectQuery = projectQuery.or(`numero.eq.${q},nome_cliente.ilike.%${q}%`)
+    } else {
+      projectQuery = projectQuery.ilike('nome_cliente', `%${q}%`)
+    }
+
+    const { data: projects, error } = await projectQuery
 
     if (error || !projects?.length) {
       setResults([])
