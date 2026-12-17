@@ -154,7 +154,7 @@ function Field({ field, value, onChange, users }) {
 }
 
 // ── Modal de orçamentos → aprovação de compra ────────────────
-function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
+function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, readOnly = false }) {
   const { session, profile } = useAuth()
   const isAdmin = ['administrador', 'super_admin'].includes(profile?.perfil)
   const addDocRef = useRef(null)
@@ -532,7 +532,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                   />
                 </div>
                 {/* Botões ação */}
-                <div className="flex items-center gap-1 flex-shrink-0">
+                {!readOnly && <div className="flex items-center gap-1 flex-shrink-0">
                   {!orc.aprovado && (
                     <button type="button" onClick={() => startAprovar(orc.id)}
                       title="Aprovar como compra"
@@ -557,7 +557,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                     className="text-gray-300 hover:text-red-500 transition-colors">
                     <TrashIcon className="w-4 h-4" />
                   </button>
-                </div>
+                </div>}
               </div>
 
               {/* Formulário de aprovação inline */}
@@ -696,7 +696,7 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
             </div>
           </div>
         ) : (
-          <button type="button" onClick={startAdd}
+          !readOnly && <button type="button" onClick={startAdd}
             className="w-full mb-4 border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-3 text-xs text-gray-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
             + Adicionar orçamento recebido
           </button>
@@ -724,17 +724,19 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                 className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline flex-1 truncate">
                 {croqui.nome}
               </a>
-              <button type="button" title="Substituir" onClick={() => croquiRef.current?.click()}
-                className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
-                <ArrowPathIcon className="w-3.5 h-3.5" />
-              </button>
-              <button type="button" title="Excluir" onClick={handleCroquiRemove}
-                className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-                <TrashIcon className="w-3.5 h-3.5" />
-              </button>
+              {!readOnly && <>
+                <button type="button" title="Substituir" onClick={() => croquiRef.current?.click()}
+                  className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
+                  <ArrowPathIcon className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" title="Excluir" onClick={handleCroquiRemove}
+                  className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                  <TrashIcon className="w-3.5 h-3.5" />
+                </button>
+              </>}
             </div>
           ) : (
-            <button type="button" disabled={uploading} onClick={() => croquiRef.current?.click()}
+            !readOnly && <button type="button" disabled={uploading} onClick={() => croquiRef.current?.click()}
               className="w-full border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2.5 text-xs text-gray-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50">
               {uploading ? 'Enviando...' : '+ Anexar croqui do projeto'}
             </button>
@@ -759,17 +761,19 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
                   <PaperClipIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                   <a href={state.url} target="_blank" rel="noreferrer"
                     className="text-xs text-gray-600 dark:text-gray-400 hover:underline flex-1 truncate">{state.nome}</a>
-                  <button type="button" title="Substituir" onClick={() => ref.current?.click()}
-                    className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
-                    <ArrowPathIcon className="w-3.5 h-3.5" />
-                  </button>
-                  <button type="button" title="Excluir" onClick={() => h.remove(state.nome, state.url)}
-                    className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-                    <TrashIcon className="w-3.5 h-3.5" />
-                  </button>
+                  {!readOnly && <>
+                    <button type="button" title="Substituir" onClick={() => ref.current?.click()}
+                      className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
+                      <ArrowPathIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" title="Excluir" onClick={() => h.remove(state.nome, state.url)}
+                      className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                      <TrashIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </>}
                 </div>
               ) : (
-                <button type="button" disabled={uploading} onClick={() => ref.current?.click()}
+                !readOnly && <button type="button" disabled={uploading} onClick={() => ref.current?.click()}
                   className="w-full border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2 text-xs text-gray-400 hover:border-blue-300 hover:text-blue-500 transition-colors disabled:opacity-50">
                   {uploading ? 'Enviando...' : `+ Anexar lista de ${label.toLowerCase()}`}
                 </button>
@@ -821,22 +825,22 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
             </div>}
           </div>
         )}
-        <button type="button" onClick={() => addDocRef.current?.click()} disabled={uploading}
+        {!readOnly && <button type="button" onClick={() => addDocRef.current?.click()} disabled={uploading}
           className="w-full mb-5 border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2.5 text-xs text-gray-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50">
           {uploading ? 'Enviando...' : '+ Adicionar outro documento'}
-        </button>
+        </button>}
         <input ref={addDocRef} type="file" className="hidden"
           accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" onChange={handleGlobalFileAdd} />
 
         <div className="flex gap-3">
           <button type="button" onClick={onClose}
             className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-            Cancelar
+            {readOnly ? 'Fechar' : 'Cancelar'}
           </button>
-          <button type="button" onClick={handleSave} disabled={saving}
+          {!readOnly && <button type="button" onClick={handleSave} disabled={saving}
             className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 transition">
             {saving ? 'Salvando...' : `Confirmar${aprovados > 0 ? ` (${aprovados} aprovado${aprovados > 1 ? 's' : ''})` : ''}`}
-          </button>
+          </button>}
         </div>
       </div>
     </div>
@@ -1669,10 +1673,10 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
   }, [items])
 
   function handleClick(item) {
-    if (!canEdit) return
     if (item.descricao === 'Orçamentos realizados') {
       setOrcamentosModal(item); return
     }
+    if (!canEdit) return
     if (item.descricao === 'Material recebido e conferido') {
       const orcamentoItem = items.find((i) => i.descricao === 'Orçamentos realizados')
       setRecebimentoModal({ item, orcamentoItem }); return
@@ -2137,6 +2141,7 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
 
       {orcamentosModal && (
         <ModalOrcamentos item={orcamentosModal} projectId={projectId} etapa={etapa} project={project}
+          readOnly={!canEdit}
           onClose={() => setOrcamentosModal(null)} onDone={onUpdate} />
       )}
       {recebimentoModal && (
