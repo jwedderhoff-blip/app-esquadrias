@@ -508,18 +508,20 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
                       <PaperClipIcon className="w-3 h-3 text-gray-400 flex-shrink-0" />
                       <a href={orc.arquivo_url} target="_blank" rel="noreferrer"
                         className="text-xs text-gray-500 dark:text-gray-400 hover:underline truncate flex-1">{orc.arquivo_nome}</a>
-                      <button type="button" title="Substituir"
-                        onClick={() => { orcFileRefs.current[orc.id]?.click() }}
-                        className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
-                        <ArrowPathIcon className="w-3 h-3" />
-                      </button>
-                      <button type="button" title="Excluir doc" onClick={() => removeOrcFile(orc)}
-                        className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-                        <TrashIcon className="w-3 h-3" />
-                      </button>
+                      {!readOnly && <>
+                        <button type="button" title="Substituir"
+                          onClick={() => { orcFileRefs.current[orc.id]?.click() }}
+                          className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
+                          <ArrowPathIcon className="w-3 h-3" />
+                        </button>
+                        <button type="button" title="Excluir doc" onClick={() => removeOrcFile(orc)}
+                          className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                          <TrashIcon className="w-3 h-3" />
+                        </button>
+                      </>}
                     </div>
                   ) : (
-                    <button type="button" onClick={() => orcFileRefs.current[orc.id]?.click()}
+                    !readOnly && <button type="button" onClick={() => orcFileRefs.current[orc.id]?.click()}
                       className="mt-1.5 text-xs text-gray-400 hover:text-blue-500 transition-colors flex items-center gap-1">
                       <PaperClipIcon className="w-3 h-3" /> Anexar documento
                     </button>
