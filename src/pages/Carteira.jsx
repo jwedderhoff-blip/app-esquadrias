@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PlusIcon, MagnifyingGlassIcon, FunnelIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, MagnifyingGlassIcon, FunnelIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, ChevronDownIcon, ChevronUpIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { ETAPAS } from '../lib/constants'
+import { ETAPAS, ETAPA_LABEL } from '../lib/constants'
 import EtapaBadge from '../components/ui/Badge'
 import ProgressBar from '../components/ui/ProgressBar'
 import Spinner from '../components/ui/Spinner'
@@ -277,6 +277,68 @@ export default function Carteira() {
     ? getPendencias(projects, perfil)
     : []
 
+  const canExport = ['financeiro', 'administrador', 'super_admin'].includes(perfil)
+
+  function exportarPDF() {
+    const fmt = (v) => v != null ? Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'
+    const rows = filtered.map((p) => `
+      <tr>
+        <td>${p.numero_pedido || '—'}</td>
+        <td>${p.titulo || p.cliente || 'Sem título'}</td>
+        <td>${p.cliente || '—'}</td>
+        <td>${ETAPA_LABEL[p.etapa_atual] || p.etapa_atual || '—'}</td>
+        <td class="num">${fmt(p.valor_contrato)}</td>
+        <td class="num ${p.saldoPendente > 0.005 ? 'pend' : ''}">${fmt(p.saldoPendente)}</td>
+      </tr>`).join('')
+
+    const totalContrato = filtered.reduce((s, p) => s + (p.valor_contrato != null ? Number(p.valor_contrato) : 0), 0)
+    const totalPendente = filtered.reduce((s, p) => s + (p.saldoPendente != null ? p.saldoPendente : 0), 0)
+    const dataHoje = new Date().toLocaleDateString('pt-BR')
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <title>Relatório de Projetos</title>
+      <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; font-size: 11px; color: #111; padding: 24px; }
+        h1 { font-size: 16px; margin-bottom: 4px; }
+        .sub { font-size: 10px; color: #666; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #1e3a5f; color: #fff; text-align: left; padding: 6px 8px; font-size: 10px; }
+        td { padding: 5px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        tr:nth-child(even) td { background: #f9fafb; }
+        .num { text-align: right; white-space: nowrap; }
+        .pend { color: #b45309; font-weight: 600; }
+        tfoot td { font-weight: 700; border-top: 2px solid #1e3a5f; background: #f1f5f9; }
+        @media print { body { padding: 12px; } }
+      </style>
+    </head><body>
+      <h1>Relatório de Projetos</h1>
+      <p class="sub">Gerado em ${dataHoje} · ${filtered.length} projeto${filtered.length !== 1 ? 's' : ''}</p>
+      <table>
+        <thead><tr>
+          <th style="width:50px">Nº</th>
+          <th>Projeto</th>
+          <th>Cliente</th>
+          <th style="width:120px">Etapa</th>
+          <th style="width:110px;text-align:right">Valor contrato</th>
+          <th style="width:110px;text-align:right">Valor em aberto</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr>
+          <td colspan="4">Total</td>
+          <td class="num">${fmt(totalContrato)}</td>
+          <td class="num pend">${fmt(totalPendente)}</td>
+        </tr></tfoot>
+      </table>
+    </body></html>`
+
+    const win = window.open('', '_blank')
+    win.document.write(html)
+    win.document.close()
+    win.focus()
+    setTimeout(() => win.print(), 400)
+  }
+
   return (
     <div>
       {/* Card de pendências por função */}
@@ -340,6 +402,17 @@ export default function Carteira() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canExport && !loading && filtered.length > 0 && (
+            <button
+              type="button"
+              onClick={exportarPDF}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition border border-gray-200 dark:border-gray-600"
+              title="Exportar lista como PDF"
+            >
+              <DocumentArrowDownIcon className="w-4 h-4" />
+              Exportar PDF
+            </button>
+          )}
           {companyId && profile?.perfil !== 'operacional' && (
             <a
               href={`/dashboard/${companyId}`}
