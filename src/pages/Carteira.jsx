@@ -45,6 +45,70 @@ function PrazoCell({ prazo }) {
 
 const ETAPA_INDEX_MAP = Object.fromEntries(ETAPAS.map((e, i) => [e.key, i]))
 
+function ProjetoRow({ p }) {
+  return (
+    <tr className={`relative transition-colors ${
+      p.etapa_atual === 'encerrado' && p.saldoPendente > 0.005
+        ? 'bg-amber-50/60 dark:bg-amber-900/10 hover:bg-amber-50 dark:hover:bg-amber-900/20'
+        : 'hover:bg-gray-50 dark:hover:bg-gray-800'
+    }`}>
+      <td className="px-4 py-3.5">
+        <Link
+          to={`/projetos/${p.id}`}
+          className="absolute inset-0 z-10"
+          aria-label={`Abrir projeto ${p.titulo || 'Sem título'}`}
+        />
+        {p.numero_pedido
+          ? <span className="text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded">{p.numero_pedido}</span>
+          : <span className="text-gray-300 dark:text-gray-600">—</span>
+        }
+      </td>
+      <td className="px-5 py-3.5">
+        <span className={`font-medium ${p.titulo ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500 italic'}`}>
+          {p.titulo || 'Sem título'}
+        </span>
+        <p className="text-xs text-gray-400 dark:text-gray-500 sm:hidden mt-0.5">{p.cliente}</p>
+      </td>
+      <td className="px-5 py-3.5 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{p.cliente}</td>
+      <td className="px-5 py-3.5">
+        <EtapaBadge etapa={p.etapa_atual} />
+        {p.etapa_atual === 'encerrado' && p.saldoPendente != null && p.saldoPendente > 0.005 && (
+          <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+            ⚠ Pend. fin.
+          </span>
+        )}
+      </td>
+      <td className="px-5 py-3.5"><PrazoCell prazo={p.prazo} /></td>
+      <td className="px-5 py-3.5 hidden md:table-cell">
+        {p.etapaTotal > 0 || p.pipelinePct > 0 ? (
+          <div className="min-w-[120px]">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="flex-1 h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${p.pipelinePct}%` }} />
+              </div>
+              <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 w-8 text-right">{p.pipelinePct}%</span>
+            </div>
+            <p className="text-[11px] text-gray-400 dark:text-gray-500">Processo geral</p>
+            {p.etapaTotal > 0 && (
+              <div className="mt-1.5">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <div className="flex-1 h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${p.etapaPct}%` }} />
+                  </div>
+                  <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 w-8 text-right">{p.etapaPct}%</span>
+                </div>
+                <p className="text-[11px] text-gray-400 dark:text-gray-500">Etapa: {p.etapaDone}/{p.etapaTotal}</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <span className="text-gray-300 dark:text-gray-600">—</span>
+        )}
+      </td>
+    </tr>
+  )
+}
+
 function getPendencias(projects, perfil) {
   const enc = 'encerrado'
   if (perfil === 'comercial') {
@@ -97,6 +161,7 @@ export default function Carteira() {
   const [search, setSearch] = useState('')
   const [filterEtapa, setFilterEtapa] = useState('')
   const [pendenciasAberto, setPendenciasAberto] = useState(false)
+  const [encerradosAberto, setEncerradosAberto] = useState(false)
   const companyId = effectiveCompanyId()
   const canCreate = ['comercial', 'financeiro', 'administrador', 'super_admin'].includes(profile?.perfil)
 
@@ -201,12 +266,11 @@ export default function Carteira() {
       const matchEtapa = !filterEtapa || p.etapa_atual === filterEtapa
       return matchSearch && matchEtapa
     })
-    .sort((a, b) => {
-      const aEnc = a.etapa_atual === 'encerrado' ? 1 : 0
-      const bEnc = b.etapa_atual === 'encerrado' ? 1 : 0
-      if (aEnc !== bEnc) return aEnc - bEnc
-      return (parseInt(b.numero_pedido) || 0) - (parseInt(a.numero_pedido) || 0)
-    })
+    .sort((a, b) => (parseInt(b.numero_pedido) || 0) - (parseInt(a.numero_pedido) || 0))
+
+  const ativos = filtered.filter((p) => p.etapa_atual !== 'encerrado')
+  const encerrados = filtered.filter((p) => p.etapa_atual === 'encerrado')
+  const ativosCount = projects.filter((p) => p.etapa_atual !== 'encerrado').length
 
   const perfil = profile?.perfil
   const pendencias = !loading && ['comercial', 'financeiro', 'compras', 'administrador', 'super_admin'].includes(perfil)
@@ -272,7 +336,7 @@ export default function Carteira() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Projetos</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            {projects.length} projeto{projects.length !== 1 ? 's' : ''}
+            {ativosCount} projeto{ativosCount !== 1 ? 's' : ''} em andamento
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -326,103 +390,79 @@ export default function Carteira() {
 
       {loading ? (
         <div className="flex justify-center py-20"><Spinner /></div>
-      ) : filtered.length === 0 ? (
+      ) : ativos.length === 0 && encerrados.length === 0 ? (
         <div className="text-center py-20 text-gray-400">
           <p className="text-lg font-medium">Nenhum projeto encontrado</p>
           <p className="text-sm mt-1">Tente ajustar os filtros ou crie um novo projeto.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                  <th className="text-left px-4 py-3 font-medium text-gray-600 dark:text-gray-400">Nº</th>
-                  <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Projeto</th>
-                  <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden sm:table-cell">Cliente</th>
-                  <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Etapa</th>
-                  <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Prazo</th>
-                  <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden md:table-cell">Checklist</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-                {filtered.map((p) => (
-                  <tr key={p.id} className={`relative transition-colors ${
-                    p.etapa_atual === 'encerrado' && p.saldoPendente > 0.005
-                      ? 'bg-amber-50/60 dark:bg-amber-900/10 hover:bg-amber-50 dark:hover:bg-amber-900/20'
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}>
-                    <td className="px-4 py-3.5">
-                      <Link
-                        to={`/projetos/${p.id}`}
-                        className="absolute inset-0 z-10"
-                        aria-label={`Abrir projeto ${p.titulo || 'Sem título'}`}
-                      />
-                      {p.numero_pedido
-                        ? <span className="text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded">{p.numero_pedido}</span>
-                        : <span className="text-gray-300 dark:text-gray-600">—</span>
-                      }
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className={`font-medium ${p.titulo ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500 italic'}`}>
-                        {p.titulo || 'Sem título'}
-                      </span>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 sm:hidden mt-0.5">{p.cliente}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{p.cliente}</td>
-                    <td className="px-5 py-3.5">
-                      <EtapaBadge etapa={p.etapa_atual} />
-                      {p.etapa_atual === 'encerrado' && p.saldoPendente != null && p.saldoPendente > 0.005 && (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                          ⚠ Pend. fin.
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5"><PrazoCell prazo={p.prazo} /></td>
-                    <td className="px-5 py-3.5 hidden md:table-cell">
-                      {p.etapaTotal > 0 || p.pipelinePct > 0 ? (
-                        <div className="min-w-[120px]">
-                          {/* Azul = progresso no pipeline (posição da etapa) */}
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="flex-1 h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-blue-500 rounded-full transition-all"
-                                style={{ width: `${p.pipelinePct}%` }}
-                              />
-                            </div>
-                            <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 w-8 text-right">
-                              {p.pipelinePct}%
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-gray-400 dark:text-gray-500">Processo geral</p>
-                          {/* Verde = % do checklist da etapa atual */}
-                          {p.etapaTotal > 0 && (
-                            <div className="mt-1.5">
-                              <div className="flex items-center gap-2 mb-0.5">
-                                <div className="flex-1 h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                                  <div
-                                    className="h-full bg-emerald-500 rounded-full transition-all"
-                                    style={{ width: `${p.etapaPct}%` }}
-                                  />
-                                </div>
-                                <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 w-8 text-right">
-                                  {p.etapaPct}%
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-gray-400 dark:text-gray-500">Etapa: {p.etapaDone}/{p.etapaTotal}</p>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-gray-300 dark:text-gray-600">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <>
+          {/* Tabela de projetos ativos */}
+          {ativos.length > 0 && (
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                      <th className="text-left px-4 py-3 font-medium text-gray-600 dark:text-gray-400">Nº</th>
+                      <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Projeto</th>
+                      <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden sm:table-cell">Cliente</th>
+                      <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Etapa</th>
+                      <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Prazo</th>
+                      <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden md:table-cell">Checklist</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
+                    {ativos.map((p) => <ProjetoRow key={p.id} p={p} />)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Seção colapsável de encerrados */}
+          {encerrados.length > 0 && (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => setEncerradosAberto((v) => !v)}
+                className="flex items-center gap-2 w-full px-4 py-3 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-700 transition-colors text-left"
+              >
+                <span className="text-sm font-semibold text-gray-600 dark:text-gray-400">Encerrados</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+                  {encerrados.length}
+                </span>
+                <span className="ml-auto">
+                  {encerradosAberto
+                    ? <ChevronUpIcon className="w-4 h-4 text-gray-400" />
+                    : <ChevronDownIcon className="w-4 h-4 text-gray-400" />
+                  }
+                </span>
+              </button>
+              {encerradosAberto && (
+                <div className="mt-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm opacity-80">
+                      <thead>
+                        <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                          <th className="text-left px-4 py-3 font-medium text-gray-600 dark:text-gray-400">Nº</th>
+                          <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Projeto</th>
+                          <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden sm:table-cell">Cliente</th>
+                          <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Etapa</th>
+                          <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400">Prazo</th>
+                          <th className="text-left px-5 py-3 font-medium text-gray-600 dark:text-gray-400 hidden md:table-cell">Checklist</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
+                        {encerrados.map((p) => <ProjetoRow key={p.id} p={p} />)}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
