@@ -193,6 +193,12 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
   const [docs, setDocs] = useState([])
   const [croqui, setCroqui] = useState({ url: item.dados?.croqui_url || '', nome: item.dados?.croqui_nome || '' })
   const croquiRef = useRef(null)
+  const [listaAcessorios, setListaAcessorios] = useState({ url: item.dados?.lista_acessorios_url || '', nome: item.dados?.lista_acessorios_nome || '' })
+  const [listaBarras, setListaBarras] = useState({ url: item.dados?.lista_barras_url || '', nome: item.dados?.lista_barras_nome || '' })
+  const [listaVidros, setListaVidros] = useState({ url: item.dados?.lista_vidros_url || '', nome: item.dados?.lista_vidros_nome || '' })
+  const listaAcessoriosRef = useRef(null)
+  const listaBarrasRef = useRef(null)
+  const listaVidrosRef = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [showForm, setShowForm] = useState(false)
@@ -358,6 +364,33 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
     setCroqui({ url: '', nome: '' })
   }
 
+  function makeListaHandlers(prefix, setter, ref) {
+    return {
+      async upload(e) {
+        const file = e.target.files?.[0]
+        if (!file) return
+        setUploading(true)
+        const ext = file.name.split('.').pop()
+        const path = `${projectId}/${etapa}/${prefix}-${Date.now()}.${ext}`
+        const { error } = await supabase.storage.from('documents').upload(path, file, { upsert: false })
+        if (error) { toast.error('Erro ao enviar: ' + error.message); setUploading(false); return }
+        const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
+        setter({ url: publicUrl, nome: file.name })
+        e.target.value = ''
+        setUploading(false)
+      },
+      async remove(nome, url) {
+        if (!confirm(`Excluir "${nome}"?`)) return
+        const storagePath = url?.split('/storage/v1/object/public/documents/')?.[1]
+        if (storagePath) await supabase.storage.from('documents').remove([storagePath])
+        setter({ url: '', nome: '' })
+      },
+    }
+  }
+  const acessoriosH = makeListaHandlers('acessorios', setListaAcessorios, listaAcessoriosRef)
+  const barrasH = makeListaHandlers('barras', setListaBarras, listaBarrasRef)
+  const vidrosH = makeListaHandlers('vidros', setListaVidros, listaVidrosRef)
+
   async function handleSave() {
     setSaving(true)
     const aprovadosList = orcamentos.filter((o) => o.aprovado)
@@ -368,7 +401,13 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
       percentual_compra: o.percentual_compra, obs_compra: o.obs_compra,
     }))
     const update = {
-      dados: { orcamentos, compras, croqui_url: croqui.url || null, croqui_nome: croqui.nome || null },
+      dados: {
+        orcamentos, compras,
+        croqui_url: croqui.url || null, croqui_nome: croqui.nome || null,
+        lista_acessorios_url: listaAcessorios.url || null, lista_acessorios_nome: listaAcessorios.nome || null,
+        lista_barras_url: listaBarras.url || null, lista_barras_nome: listaBarras.nome || null,
+        lista_vidros_url: listaVidros.url || null, lista_vidros_nome: listaVidros.nome || null,
+      },
       concluido: temAprovado,
       concluido_por: temAprovado ? session.user.id : null,
       concluido_em: temAprovado ? new Date().toISOString() : null,
@@ -702,6 +741,42 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone }) {
           <input ref={croquiRef} type="file" className="hidden"
             accept=".pdf,.doc,.docx,.dwg,.dxf,.jpg,.jpeg,.png"
             onChange={handleCroquiUpload} />
+        </div>
+
+        {/* ─── Listas de materiais ─── */}
+        <div className="mb-5 space-y-3">
+          <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Listas de materiais</p>
+          {[
+            { label: 'Acessórios', state: listaAcessorios, setter: setListaAcessorios, ref: listaAcessoriosRef, h: acessoriosH, prefix: 'acessorios' },
+            { label: 'Barras', state: listaBarras, setter: setListaBarras, ref: listaBarrasRef, h: barrasH, prefix: 'barras' },
+            { label: 'Vidros', state: listaVidros, setter: setListaVidros, ref: listaVidrosRef, h: vidrosH, prefix: 'vidros' },
+          ].map(({ label, state, ref, h }) => (
+            <div key={label}>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{label}</p>
+              {state.url ? (
+                <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl">
+                  <PaperClipIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                  <a href={state.url} target="_blank" rel="noreferrer"
+                    className="text-xs text-gray-600 dark:text-gray-400 hover:underline flex-1 truncate">{state.nome}</a>
+                  <button type="button" title="Substituir" onClick={() => ref.current?.click()}
+                    className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
+                    <ArrowPathIcon className="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" title="Excluir" onClick={() => h.remove(state.nome, state.url)}
+                    className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                    <TrashIcon className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button type="button" disabled={uploading} onClick={() => ref.current?.click()}
+                  className="w-full border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2 text-xs text-gray-400 hover:border-blue-300 hover:text-blue-500 transition-colors disabled:opacity-50">
+                  {uploading ? 'Enviando...' : `+ Anexar lista de ${label.toLowerCase()}`}
+                </button>
+              )}
+              <input ref={ref} type="file" className="hidden" accept=".pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png"
+                onChange={(e) => h.upload(e)} />
+            </div>
+          ))}
         </div>
 
         {/* Documentos gerais */}
