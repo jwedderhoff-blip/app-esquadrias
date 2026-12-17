@@ -14,7 +14,6 @@ import toast from 'react-hot-toast'
 
 const navItems = [
   { to: '/', label: 'Projetos', icon: FolderIcon, roles: ['operacional', 'comercial', 'financeiro', 'compras', 'administrador', 'super_admin'] },
-  { to: '/producao', label: 'Produção', icon: WrenchScrewdriverIcon, roles: ['operacional', 'compras', 'administrador', 'super_admin'] },
   { to: '/relatorio-financeiro', label: 'Relatório Financeiro', icon: BanknotesIcon, roles: ['financeiro', 'administrador', 'super_admin'] },
   { to: '/usuarios', label: 'Usuários', icon: UsersIcon, roles: ['administrador', 'super_admin'] },
   { to: '/log', label: 'Log de Atividades', icon: ChartBarIcon, roles: ['administrador', 'super_admin'] },
