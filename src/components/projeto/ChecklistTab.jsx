@@ -1997,8 +1997,8 @@ export default function ChecklistTab({ projectId, etapa, items, onUpdate, projec
                 <div className="flex items-center gap-3 p-4">
                   <button
                     onClick={() => handleClick(item)}
-                    disabled={updating === item.id || !canEdit}
-                    className={`flex-shrink-0 transition-colors disabled:opacity-50 ${!canEdit ? 'cursor-default' : ''}`}
+                    disabled={updating === item.id || (!canEdit && item.descricao !== 'Orçamentos realizados')}
+                    className={`flex-shrink-0 transition-colors disabled:opacity-50 ${!canEdit && item.descricao !== 'Orçamentos realizados' ? 'cursor-default' : ''}`}
                   >
                     {item.concluido
                       ? <CheckCircleSolid className="w-6 h-6 text-green-500 dark:text-green-400" />
