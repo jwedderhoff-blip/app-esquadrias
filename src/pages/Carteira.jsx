@@ -276,7 +276,7 @@ export default function Carteira() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {companyId && (
+          {companyId && profile?.perfil !== 'operacional' && (
             <a
               href={`/dashboard/${companyId}`}
               target="_blank"

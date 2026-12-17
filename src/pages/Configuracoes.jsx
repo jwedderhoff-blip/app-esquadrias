@@ -31,9 +31,10 @@ const THEMES = [
 
 export default function Configuracoes() {
   const { theme, setTheme, notifBrowser, setNotifBrowser, notifInApp, setNotifInApp } = useTheme()
-  const { effectiveCompanyId } = useAuth()
+  const { profile, effectiveCompanyId } = useAuth()
   const companyId = effectiveCompanyId()
-  const dashboardUrl = companyId ? `${window.location.origin}/dashboard/${companyId}` : null
+  const isOperacional = profile?.perfil === 'operacional'
+  const dashboardUrl = companyId && !isOperacional ? `${window.location.origin}/dashboard/${companyId}` : null
 
   async function handleToggleBrowser(val) {
     if (val) {
