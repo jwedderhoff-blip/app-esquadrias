@@ -193,9 +193,24 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
   const [docs, setDocs] = useState([])
   const [croqui, setCroqui] = useState({ url: item.dados?.croqui_url || '', nome: item.dados?.croqui_nome || '' })
   const croquiRef = useRef(null)
-  const [listaAcessorios, setListaAcessorios] = useState({ url: item.dados?.lista_acessorios_url || '', nome: item.dados?.lista_acessorios_nome || '' })
-  const [listaBarras, setListaBarras] = useState({ url: item.dados?.lista_barras_url || '', nome: item.dados?.lista_barras_nome || '' })
-  const [listaVidros, setListaVidros] = useState({ url: item.dados?.lista_vidros_url || '', nome: item.dados?.lista_vidros_nome || '' })
+  const [listaAcessorios, setListaAcessorios] = useState(() => {
+    const d = item.dados
+    if (Array.isArray(d?.lista_acessorios)) return d.lista_acessorios
+    if (d?.lista_acessorios_url) return [{ url: d.lista_acessorios_url, nome: d.lista_acessorios_nome || '' }]
+    return []
+  })
+  const [listaBarras, setListaBarras] = useState(() => {
+    const d = item.dados
+    if (Array.isArray(d?.lista_barras)) return d.lista_barras
+    if (d?.lista_barras_url) return [{ url: d.lista_barras_url, nome: d.lista_barras_nome || '' }]
+    return []
+  })
+  const [listaVidros, setListaVidros] = useState(() => {
+    const d = item.dados
+    if (Array.isArray(d?.lista_vidros)) return d.lista_vidros
+    if (d?.lista_vidros_url) return [{ url: d.lista_vidros_url, nome: d.lista_vidros_nome || '' }]
+    return []
+  })
   const [docsCollapsed, setDocsCollapsed] = useState(true)
   const listaAcessoriosRef = useRef(null)
   const listaBarrasRef = useRef(null)
@@ -365,32 +380,36 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
     setCroqui({ url: '', nome: '' })
   }
 
-  function makeListaHandlers(prefix, setter, ref) {
+  function makeListaHandlers(prefix, setter) {
     return {
       async upload(e) {
-        const file = e.target.files?.[0]
-        if (!file) return
+        const files = Array.from(e.target.files || [])
+        if (!files.length) return
         setUploading(true)
-        const ext = file.name.split('.').pop()
-        const path = `${projectId}/${etapa}/${prefix}-${Date.now()}.${ext}`
-        const { error } = await supabase.storage.from('documents').upload(path, file, { upsert: false })
-        if (error) { toast.error('Erro ao enviar: ' + error.message); setUploading(false); return }
-        const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
-        setter({ url: publicUrl, nome: file.name })
+        const newItems = []
+        for (const file of files) {
+          const ext = file.name.split('.').pop()
+          const path = `${projectId}/${etapa}/${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+          const { error } = await supabase.storage.from('documents').upload(path, file, { upsert: false })
+          if (error) { toast.error(`Erro ao enviar ${file.name}: ` + error.message); continue }
+          const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
+          newItems.push({ url: publicUrl, nome: file.name })
+        }
+        setter((prev) => [...prev, ...newItems])
         e.target.value = ''
         setUploading(false)
       },
-      async remove(nome, url) {
+      async remove(url, nome) {
         if (!confirm(`Excluir "${nome}"?`)) return
         const storagePath = url?.split('/storage/v1/object/public/documents/')?.[1]
         if (storagePath) await supabase.storage.from('documents').remove([storagePath])
-        setter({ url: '', nome: '' })
+        setter((prev) => prev.filter((f) => f.url !== url))
       },
     }
   }
-  const acessoriosH = makeListaHandlers('acessorios', setListaAcessorios, listaAcessoriosRef)
-  const barrasH = makeListaHandlers('barras', setListaBarras, listaBarrasRef)
-  const vidrosH = makeListaHandlers('vidros', setListaVidros, listaVidrosRef)
+  const acessoriosH = makeListaHandlers('acessorios', setListaAcessorios)
+  const barrasH = makeListaHandlers('barras', setListaBarras)
+  const vidrosH = makeListaHandlers('vidros', setListaVidros)
 
   async function handleSave() {
     setSaving(true)
@@ -405,9 +424,12 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
       dados: {
         orcamentos, compras,
         croqui_url: croqui.url || null, croqui_nome: croqui.nome || null,
-        lista_acessorios_url: listaAcessorios.url || null, lista_acessorios_nome: listaAcessorios.nome || null,
-        lista_barras_url: listaBarras.url || null, lista_barras_nome: listaBarras.nome || null,
-        lista_vidros_url: listaVidros.url || null, lista_vidros_nome: listaVidros.nome || null,
+        lista_acessorios: listaAcessorios.length ? listaAcessorios : null,
+        lista_barras: listaBarras.length ? listaBarras : null,
+        lista_vidros: listaVidros.length ? listaVidros : null,
+        lista_acessorios_url: null, lista_acessorios_nome: null,
+        lista_barras_url: null, lista_barras_nome: null,
+        lista_vidros_url: null, lista_vidros_nome: null,
       },
       concluido: temAprovado,
       concluido_por: temAprovado ? session.user.id : null,
@@ -752,35 +774,36 @@ function ModalOrcamentos({ item, projectId, etapa, project, onClose, onDone, rea
         <div className="mb-5 space-y-3">
           <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Listas de materiais</p>
           {[
-            { label: 'Acessórios', state: listaAcessorios, setter: setListaAcessorios, ref: listaAcessoriosRef, h: acessoriosH, prefix: 'acessorios' },
-            { label: 'Barras', state: listaBarras, setter: setListaBarras, ref: listaBarrasRef, h: barrasH, prefix: 'barras' },
-            { label: 'Vidros', state: listaVidros, setter: setListaVidros, ref: listaVidrosRef, h: vidrosH, prefix: 'vidros' },
+            { label: 'Acessórios', state: listaAcessorios, ref: listaAcessoriosRef, h: acessoriosH },
+            { label: 'Barras', state: listaBarras, ref: listaBarrasRef, h: barrasH },
+            { label: 'Vidros', state: listaVidros, ref: listaVidrosRef, h: vidrosH },
           ].map(({ label, state, ref, h }) => (
             <div key={label}>
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{label}</p>
-              {state.url ? (
-                <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl">
-                  <PaperClipIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                  <a href={state.url} target="_blank" rel="noreferrer"
-                    className="text-xs text-gray-600 dark:text-gray-400 hover:underline flex-1 truncate">{state.nome}</a>
-                  {!readOnly && <>
-                    <button type="button" title="Substituir" onClick={() => ref.current?.click()}
-                      className="text-gray-400 hover:text-blue-500 transition-colors flex-shrink-0">
-                      <ArrowPathIcon className="w-3.5 h-3.5" />
-                    </button>
-                    <button type="button" title="Excluir" onClick={() => h.remove(state.nome, state.url)}
-                      className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    </button>
-                  </>}
+              {state.length > 0 && (
+                <div className="space-y-1.5 mb-1.5">
+                  {state.map((f) => (
+                    <div key={f.url} className="flex items-center gap-2 px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl">
+                      <PaperClipIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                      <a href={f.url} target="_blank" rel="noreferrer"
+                        className="text-xs text-gray-600 dark:text-gray-400 hover:underline flex-1 truncate">{f.nome}</a>
+                      {!readOnly && (
+                        <button type="button" title="Excluir" onClick={() => h.remove(f.url, f.nome)}
+                          className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ) : (
-                !readOnly && <button type="button" disabled={uploading} onClick={() => ref.current?.click()}
+              )}
+              {!readOnly && (
+                <button type="button" disabled={uploading} onClick={() => ref.current?.click()}
                   className="w-full border-2 border-dashed border-gray-200 dark:border-gray-600 rounded-xl py-2 text-xs text-gray-400 hover:border-blue-300 hover:text-blue-500 transition-colors disabled:opacity-50">
-                  {uploading ? 'Enviando...' : `+ Anexar lista de ${label.toLowerCase()}`}
+                  {uploading ? 'Enviando...' : state.length > 0 ? `+ Adicionar outro arquivo` : `+ Anexar lista de ${label.toLowerCase()}`}
                 </button>
               )}
-              <input ref={ref} type="file" className="hidden" accept=".pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png"
+              <input ref={ref} type="file" multiple className="hidden" accept=".pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png"
                 onChange={(e) => h.upload(e)} />
             </div>
           ))}
