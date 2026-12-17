@@ -5,7 +5,7 @@ import {
   ArrowRightOnRectangleIcon, ChartBarIcon, BuildingOffice2Icon,
   ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon,
   HomeIcon, Cog6ToothIcon, KeyIcon, EyeIcon, EyeSlashIcon,
-  BanknotesIcon, WrenchScrewdriverIcon, CubeIcon, ShoppingCartIcon,
+  BanknotesIcon,
 } from '@heroicons/react/24/outline'
 import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
@@ -177,7 +177,6 @@ export default function Layout({ children }) {
 
   const allowed = navItems.filter((item) => item.roles.includes(profile?.perfil))
   const isSuperAdmin = profile?.perfil === 'super_admin'
-  const showMateriais = ['operacional', 'compras', 'administrador', 'super_admin'].includes(profile?.perfil)
   const logoLetter = (currentCompany?.nome ?? 'A')[0]
 
   // Sidebar content reutilizável — modo overlay (mobile) sempre expandido
@@ -241,43 +240,6 @@ export default function Layout({ children }) {
               </Link>
             )
           })}
-
-          {/* Grupo Materiais */}
-          {showMateriais && (
-            isExpanded ? (
-              <div className="mt-2">
-                <div className="flex items-center gap-2 px-3 py-1.5">
-                  <CubeIcon className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                  <p className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">Materiais</p>
-                </div>
-                <Link
-                  to="/producao"
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 pl-9 pr-3 py-2 rounded-lg text-[15px] font-medium transition-colors ${
-                    location.pathname === '/producao'
-                      ? 'bg-blue-50 dark:bg-blue-900/25 text-blue-700 dark:text-blue-400'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                  }`}
-                >
-                  <ShoppingCartIcon className={`w-4 h-4 flex-shrink-0 ${location.pathname === '/producao' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'}`} />
-                  Compras
-                </Link>
-              </div>
-            ) : (
-              <Link
-                to="/producao"
-                onClick={() => setSidebarOpen(false)}
-                title="Materiais — Compras"
-                className={`flex justify-center px-0 py-3 rounded-lg transition-colors ${
-                  location.pathname === '/producao'
-                    ? 'bg-blue-50 dark:bg-blue-900/25 text-blue-700 dark:text-blue-400'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                }`}
-              >
-                <CubeIcon className={`w-5 h-5 ${location.pathname === '/producao' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'}`} />
-              </Link>
-            )
-          )}
 
           <Link
             to="/configuracoes"

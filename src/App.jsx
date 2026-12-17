@@ -14,7 +14,6 @@ import Admin from './pages/Admin'
 import DashboardPublico from './pages/DashboardPublico'
 import Configuracoes from './pages/Configuracoes'
 import RelatorioFinanceiro from './pages/RelatorioFinanceiro'
-import Producao from './pages/Producao'
 import { ThemeProvider } from './context/ThemeContext'
 
 function AppRoutes() {
@@ -87,15 +86,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute requiredPerfil={['financeiro', 'administrador', 'super_admin', 'visualizador']}>
             <Layout><RelatorioFinanceiro /></Layout>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/producao"
-        element={
-          <ProtectedRoute requiredPerfil={['operacional', 'compras', 'administrador', 'super_admin']}>
-            <Layout><Producao /></Layout>
           </ProtectedRoute>
         }
       />
