@@ -280,6 +280,7 @@ export default function ProjetoDetalhe() {
   const canEditCompras = ['administrador', 'compras', 'super_admin'].includes(_perfil)
   const canEdit = canEditComercial || canEditFinanceiro || canEditCompras
   const canDelete = ['administrador', 'super_admin'].includes(_perfil)
+  const isOperacional = _perfil === 'operacional'
   const [companies, setCompanies] = useState([])
 
   async function fetchProject() {
@@ -790,7 +791,7 @@ export default function ProjetoDetalhe() {
           </div>
 
           {/* Resumo financeiro */}
-          {temContrato && (
+          {temContrato && !isOperacional && (
             <div className="flex flex-col justify-center gap-1.5 px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700/50 min-w-[150px] self-center">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">A receber</p>
               <p className={`text-2xl font-extrabold leading-none ${saldo > 0.005 ? 'text-amber-500 dark:text-amber-400' : 'text-green-500 dark:text-green-400'}`}>
@@ -884,7 +885,12 @@ export default function ProjetoDetalhe() {
         {(() => {
           const PRODUCAO_KEYS = ['fabricacao', 'pronto_entrega', 'instalacao']
           const POSVENDA_KEYS = ['pos_obra', 'encerrado']
-          const ETAPAS_SIMPLES = ETAPAS.filter((e) => !PRODUCAO_KEYS.includes(e.key) && !POSVENDA_KEYS.includes(e.key))
+          const ETAPAS_OCULTAS_OPERACIONAL = ['pedido', 'contrato']
+          const ETAPAS_SIMPLES = ETAPAS.filter((e) =>
+            !PRODUCAO_KEYS.includes(e.key) &&
+            !POSVENDA_KEYS.includes(e.key) &&
+            !(isOperacional && ETAPAS_OCULTAS_OPERACIONAL.includes(e.key))
+          )
 
           function etapaBtn(etapa) {
             const stats = stageStats[etapa.key]
@@ -957,7 +963,7 @@ export default function ProjetoDetalhe() {
       </div>
 
       {/* Card financeiro */}
-      {(() => {
+      {!isOperacional && (() => {
         return (
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-6">
             {/* Cabeçalho colapsável */}
@@ -1474,7 +1480,7 @@ export default function ProjetoDetalhe() {
       {/* Tabs */}
       <div className="border-b border-gray-200 dark:border-gray-700 mb-6">
         <nav className="flex gap-1 overflow-x-auto">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !isOperacional || t.key === 'etapas').map((t) => (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
